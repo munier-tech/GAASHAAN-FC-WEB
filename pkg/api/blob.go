@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -18,6 +19,11 @@ import (
 // stays server-side only and is never exposed to the browser.
 
 const blobEndpoint = "https://blob.vercel-storage.com"
+
+// Current Vercel Blob REST API version (matches @vercel/blob BLOB_API_VERSION).
+// Older versions (e.g. 10) apply stricter pathname rules and reject valid
+// pathnames with "bad_request / Invalid pathname".
+const blobAPIVersion = "12"
 
 func blobToken() string { return strings.TrimSpace(os.Getenv("BLOB_READ_WRITE_TOKEN")) }
 
@@ -38,7 +44,8 @@ func blobPut(ctx context.Context, data []byte, contentType, name string) (string
 		return "", err
 	}
 	req.Header.Set("Authorization", "Bearer "+blobToken())
-	req.Header.Set("x-api-version", "10")
+	req.Header.Set("x-api-version", blobAPIVersion)
+	req.Header.Set("x-content-length", strconv.Itoa(len(data)))
 	req.Header.Set("Content-Type", contentType)
 	resp, err := blobClient.Do(req)
 	if err != nil {
@@ -71,7 +78,7 @@ func blobDelete(ctx context.Context, objectURL string) error {
 		return err
 	}
 	req.Header.Set("Authorization", "Bearer "+blobToken())
-	req.Header.Set("x-api-version", "10")
+	req.Header.Set("x-api-version", blobAPIVersion)
 	resp, err := blobClient.Do(req)
 	if err != nil {
 		return err
