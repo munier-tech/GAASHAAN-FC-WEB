@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"gaashaan/backend/internal/models"
+	"gaashaan/backend/pkg/models"
 )
 
 func at(min int) time.Time { return time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC).Add(time.Duration(min) * time.Minute) }

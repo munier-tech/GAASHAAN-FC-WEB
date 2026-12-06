@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"gaashaan/backend/internal/api"
-	"gaashaan/backend/internal/config"
-	"gaashaan/backend/internal/database"
+	"gaashaan/backend/pkg/api"
+	"gaashaan/backend/pkg/config"
+	"gaashaan/backend/pkg/database"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 )

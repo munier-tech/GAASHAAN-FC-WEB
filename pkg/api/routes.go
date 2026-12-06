@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"gaashaan/backend/internal/models"
+	"gaashaan/backend/pkg/models"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )

@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"gaashaan/backend/internal/config"
-	"gaashaan/backend/internal/database"
-	"gaashaan/backend/internal/models"
+	"gaashaan/backend/pkg/config"
+	"gaashaan/backend/pkg/database"
+	"gaashaan/backend/pkg/models"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )

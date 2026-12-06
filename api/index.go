@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"sync"
 
-	backendapi "gaashaan/backend/internal/api"
-	"gaashaan/backend/internal/config"
-	"gaashaan/backend/internal/database"
+	backendapi "gaashaan/backend/pkg/api"
+	"gaashaan/backend/pkg/config"
+	"gaashaan/backend/pkg/database"
 
 	"github.com/gin-gonic/gin"
 )
