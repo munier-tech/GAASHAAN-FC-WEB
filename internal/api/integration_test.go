@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,36 +16,54 @@ import (
 	"gaashaan/backend/internal/database"
 	"gaashaan/backend/internal/models"
 	"github.com/gin-gonic/gin"
-	"github.com/joho/godotenv"
 	"gorm.io/gorm"
 )
 
-// loadTestEnv loads the repository root .env so the integration tests use the
-// same configuration (database, seeded admin) as `go run ./cmd/server`.
-func loadTestEnv(t *testing.T) {
-	t.Helper()
-	for _, path := range []string{".env", "../.env", "../../.env", "../../../.env"} {
-		if _, err := os.Stat(path); err == nil {
-			_ = godotenv.Load(path)
-			return
-		}
-	}
-}
-
-// newIntegrationServer connects to the real database, migrates, ensures an
-// admin exists and returns a router plus the admin credentials. The test is
-// skipped when no database is reachable so `go test ./...` stays green on
-// machines without PostgreSQL.
+// newIntegrationServer connects to an ISOLATED, DISPOSABLE test database,
+// migrates it, ensures an admin exists and returns a router plus the admin
+// credentials.
+//
+// Safety (destructive tests: AutoMigrate + Unscoped deletes):
+//   - The database comes ONLY from TEST_DATABASE_URL. The production
+//     DATABASE_URL is never used as a fallback and .env is never loaded.
+//   - The operator must explicitly opt in with ALLOW_DISPOSABLE_TEST_DB=true,
+//     confirming the target is a throwaway database.
+//   - Production-looking URLs (Neon/neondb, or identical to DATABASE_URL) are
+//     rejected before any migration or destructive query runs.
+//   - When not configured, the tests are skipped (not failed) so `go test ./...`
+//     stays green and production data is never touched. Assertions are unchanged.
 func newIntegrationServer(t *testing.T) (*gin.Engine, *gorm.DB, string, string) {
 	t.Helper()
-	loadTestEnv(t)
-	cfg, err := config.Load()
-	if err != nil {
-		t.Skipf("config unavailable: %v", err)
+	testDB := strings.TrimSpace(os.Getenv("TEST_DATABASE_URL"))
+	if testDB == "" {
+		t.Skip("integration tests require TEST_DATABASE_URL pointing at a disposable test database; skipping to protect production data")
+	}
+	if !isValidPostgresURL(testDB) {
+		t.Fatalf("refusing to run integration tests: TEST_DATABASE_URL is not a valid PostgreSQL URL (expected postgres:// or postgresql://)")
+	}
+	if !strings.EqualFold(strings.TrimSpace(os.Getenv("ALLOW_DISPOSABLE_TEST_DB")), "true") {
+		t.Skip("set ALLOW_DISPOSABLE_TEST_DB=true to confirm TEST_DATABASE_URL is a disposable database before running destructive integration tests")
+	}
+	if looksLikeProduction(testDB) {
+		t.Fatalf("refusing to run destructive integration tests: TEST_DATABASE_URL looks like a production database")
+	}
+	// Compare against DATABASE_URL for safety only; never use it as a connection.
+	if prod := strings.TrimSpace(os.Getenv("DATABASE_URL")); prod != "" && sameDatabase(testDB, prod) {
+		t.Fatalf("refusing to run destructive integration tests: TEST_DATABASE_URL matches the production DATABASE_URL")
+	}
+	cfg := config.Config{
+		DatabaseURL:    testDB,
+		JWTSecret:      "integration-test-secret-key-0123456789",
+		AdminEmail:     "admin@integration.test",
+		AdminPassword:  "integration-test-password",
+		Environment:    "test",
+		AllowedOrigins: "*",
+		UploadDir:      t.TempDir(),
+		AutoMigrate:    true,
 	}
 	db, err := database.Connect(cfg.DatabaseURL)
 	if err != nil {
-		t.Skipf("database unavailable: %v", err)
+		t.Skipf("test database unavailable: %v", err)
 	}
 	if err := database.Migrate(db); err != nil {
 		t.Fatalf("migrate: %v", err)
@@ -55,6 +75,56 @@ func newIntegrationServer(t *testing.T) (*gin.Engine, *gorm.DB, string, string) 
 	r := gin.New()
 	Register(r, db, cfg.JWTSecret, t.TempDir(), cfg.OpenAIAPIKey, cfg.OpenAIModel)
 	return r, db, cfg.AdminEmail, cfg.AdminPassword
+}
+
+// isValidPostgresURL reports whether rawURL is a syntactically valid PostgreSQL
+// connection URL (postgres:// or postgresql://) with a host and database path.
+func isValidPostgresURL(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme != "postgres" && scheme != "postgresql" {
+		return false
+	}
+	if u.Hostname() == "" {
+		return false
+	}
+	if strings.TrimPrefix(u.Path, "/") == "" {
+		return false
+	}
+	return true
+}
+
+// looksLikeProduction reports whether rawURL targets a known production-style
+// database (Neon host or the default "neondb" database name).
+func looksLikeProduction(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	if strings.Contains(host, "neon.tech") || strings.Contains(host, "pooler") {
+		return true
+	}
+	if strings.EqualFold(strings.TrimPrefix(u.Path, "/"), "neondb") {
+		return true
+	}
+	return false
+}
+
+// sameDatabase compares two URLs by host, port and database path (ignoring
+// credentials) to detect an accidental production target.
+func sameDatabase(a, b string) bool {
+	ua, err1 := url.Parse(a)
+	ub, err2 := url.Parse(b)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	return strings.EqualFold(ua.Hostname(), ub.Hostname()) &&
+		ua.Port() == ub.Port() &&
+		strings.EqualFold(strings.TrimPrefix(ua.Path, "/"), strings.TrimPrefix(ub.Path, "/"))
 }
 
 func doJSON(t *testing.T, r *gin.Engine, method, path, token string, body any) (int, map[string]any) {
