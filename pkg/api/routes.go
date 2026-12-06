@@ -22,10 +22,12 @@ import (
 	"gorm.io/gorm"
 )
 
-// healthHandler reports API availability, database connectivity and the
-// application environment. It never exposes secrets or connection strings and
-// returns HTTP 503 when the database is unreachable.
-func healthHandler(db *gorm.DB) gin.HandlerFunc {
+// HealthHandler reports API availability, database connectivity and the
+// application environment. It executes a real lightweight query (SELECT 1) so
+// it never reports success merely because the function started. It never
+// exposes secrets or connection strings and returns HTTP 503 when the database
+// is unreachable.
+func HealthHandler(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		env := strings.TrimSpace(os.Getenv("APP_ENV"))
 		if env == "" {
@@ -79,7 +81,7 @@ func CORS(origins string) gin.HandlerFunc {
 
 func Register(r *gin.Engine, db *gorm.DB, secret, uploadDir, openAIAPIKey, openAIModel string) {
 	v1 := r.Group("/api/v1")
-	v1.GET("/health", healthHandler(db))
+	v1.GET("/health", HealthHandler(db))
 	v1.POST("/auth/login", login(db, secret))
 	v1.POST("/auth/refresh", refresh(db, secret))
 	v1.GET("/club-settings", func(c *gin.Context) {

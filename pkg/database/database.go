@@ -14,6 +14,9 @@ import (
 )
 
 func Connect(url string) (*gorm.DB, error) {
+	if strings.TrimSpace(url) == "" {
+		return nil, fmt.Errorf("database connection is not configured (empty DATABASE_URL)")
+	}
 	cfg := &gorm.Config{}
 	// Never emit SQL statements (which can include row data) to production logs.
 	if strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "production") {
@@ -21,18 +24,19 @@ func Connect(url string) (*gorm.DB, error) {
 	}
 	db, err := gorm.Open(postgres.Open(url), cfg)
 	if err != nil {
-		return nil, err
+		// Wrap without the DSN so credentials/host are never logged.
+		return nil, fmt.Errorf("connect to database failed: %w", err)
 	}
 	sqlDB, err := db.DB()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("obtain database handle: %w", err)
 	}
-	// Connection pool + timeouts so a slow/unreachable hosted Postgres fails fast
-	// instead of hanging request handlers.
-	sqlDB.SetMaxOpenConns(10)
-	sqlDB.SetMaxIdleConns(5)
-	sqlDB.SetConnMaxLifetime(30 * time.Minute)
-	sqlDB.SetConnMaxIdleTime(5 * time.Minute)
+	// Serverless-friendly pool: a warm function instance reuses a small set of
+	// connections; idle connections are closed quickly so they do not linger.
+	sqlDB.SetMaxOpenConns(5)
+	sqlDB.SetMaxIdleConns(2)
+	sqlDB.SetConnMaxLifetime(10 * time.Minute)
+	sqlDB.SetConnMaxIdleTime(2 * time.Minute)
 	return db, nil
 }
 

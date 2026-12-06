@@ -48,7 +48,7 @@ func build() {
 	}
 	r := gin.New()
 	r.Use(gin.Recovery(), backendapi.CORS(cfg.AllowedOrigins))
-	r.GET("/healthz", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
+	r.GET("/healthz", backendapi.HealthHandler(db))
 	backendapi.Register(r, db, cfg.JWTSecret, cfg.UploadDir, cfg.OpenAIAPIKey, cfg.OpenAIModel)
 	engine = r
 }
