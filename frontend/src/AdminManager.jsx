@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Save, Trash2, X, Inbox, Loader2, Pencil, AlertTriangle, ImagePlus, Sparkles } from 'lucide-react';
-import api, { resolveMediaURL } from './api';
+import api, { handleMediaError, resolveMediaURL } from './api';
 import MediaLibrary from './MediaLibrary';
 import LineupEditor from './LineupEditor';
 
@@ -586,7 +586,7 @@ export default function AdminManager({ entity, recordType = '' }) {
                         return <td key={column} className={tdCls}><Pill tone={STATUS_TONE[val] || 'info'}>{val}</Pill></td>;
                       }
                       if (typeof val === 'string' && /^(https?:\/\/|\/uploads\/)/.test(val) && /(image|photo|logo|certificate|crest|poster)/i.test(column)) {
-                        return <td key={column} className={tdCls}><img src={resolveMediaURL(val)} alt="" loading="lazy" className="h-10 w-10 rounded object-cover ring-1 ring-black/10 dark:ring-white/10" /></td>;
+                        return <td key={column} className={tdCls}><img src={resolveMediaURL(val)} alt="" loading="lazy" onError={handleMediaError} className="h-10 w-10 rounded object-cover ring-1 ring-black/10 dark:ring-white/10" /></td>;
                       }
                       return <td key={column} className={tdCls}>{displayValue(val)}</td>;
                     })}
@@ -693,7 +693,7 @@ export default function AdminManager({ entity, recordType = '' }) {
                       <textarea id={id} required={required} value={record[name] ?? ''} rows={4} onChange={(e) => setRecord({ ...record, [name]: e.target.value })} className={`${inputCls} resize-y`} />
                     ) : type === 'media' ? (
                       <div className="manager-media-field">
-                        {record[name] && <img className="manager-media-preview" src={resolveMediaURL(record[name])} alt="Selected upload preview" />}
+                        {record[name] && <img className="manager-media-preview" src={resolveMediaURL(record[name])} alt="Selected upload preview" onError={handleMediaError} />}
                         <div className="manager-media-controls">
                           <input id={id} value={record[name] || ''} readOnly placeholder="No uploaded image selected" className={inputCls} aria-label={`${label} upload path`} />
                           <button type="button" onClick={() => setMediaField(name)} className="manager-media-choose"><ImagePlus className="h-4 w-4" /> Choose upload</button>

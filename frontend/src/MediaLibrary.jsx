@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Copy, ImagePlus, LoaderCircle, Search, Trash2, Upload, X } from 'lucide-react';
-import api, { resolveMediaURL } from './api';
+import api, { handleMediaError, resolveMediaURL } from './api';
 
 const LIMIT = 24;
 const MAX_SIZE = 10 * 1024 * 1024;
@@ -115,7 +115,7 @@ export default function MediaLibrary({ onSelect }) {
     {notice && <div className="media-alert media-alert-success" role="status"><Check size={15}/>{notice}</div>}
     {loading ? <div className="media-loading" role="status"><LoaderCircle className="spin" size={19}/> Loading media…</div> : items.length ? <>
       <div className="media-grid">{items.map((item) => <article className="media-card" key={item.id}>
-        <div className="media-preview"><img src={resolveMediaURL(item.url)} alt={item.altText || item.filename} loading="lazy"/><span>{item.contentType || 'image'}</span></div>
+        <div className="media-preview"><img src={resolveMediaURL(item.url)} alt={item.altText || item.filename} loading="lazy" onError={handleMediaError}/><span>{item.contentType || 'image'}</span></div>
         <div className="media-card-info"><strong title={item.filename}>{item.filename}</strong><span>{formatBytes(item.sizeBytes)} · {item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Date unavailable'}</span>{item.altText && <p>{item.altText}</p>}<input className="media-url" aria-label={`URL for ${item.filename}`} value={item.url} readOnly onFocus={(e) => e.target.select()}/></div>
         <div className="media-card-actions">{onSelect && <button type="button" className="media-action media-select" onClick={() => onSelect(item)}>Select image</button>}<button type="button" className="media-action" onClick={() => copyURL(item.url)}><Copy size={14}/>Copy URL</button><button type="button" className="media-action media-delete" onClick={() => remove(item)} aria-label={`Delete ${item.filename}`}><Trash2 size={14}/>Delete</button></div>
       </article>)}</div>

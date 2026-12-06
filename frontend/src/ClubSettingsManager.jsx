@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ImagePlus, LoaderCircle, Save } from 'lucide-react';
-import api, { resolveMediaURL } from './api';
+import api, { handleMediaError, resolveMediaURL } from './api';
 import { useSiteStore } from './store';
 import MediaLibrary from './MediaLibrary';
 
@@ -118,7 +118,7 @@ export default function ClubSettingsManager() {
         <div className="settings-panel-heading"><div><span>IDENTITY</span><h3>Club details</h3></div></div>
         <div className="settings-fields">
           {fields.slice(0, 3).map(([name, label, type]) => <label key={name} className={type === 'textarea' ? 'settings-wide' : ''}>{label}{type === 'textarea' ? <textarea rows="4" value={form[name] || ''} onChange={(e) => change(name, e.target.value)} /> : <input type={type} required={name === 'name'} value={form[name] || ''} onChange={(e) => change(name, e.target.value)} />}</label>)}
-          <div className="settings-logo-preview"><span>Current club logo</span>{form.logoUrl ? <img src={resolveMediaURL(form.logoUrl)} alt="Current uploaded club logo"/> : <div className="settings-logo-empty"><b>G</b><small>Logo not configured</small></div>}</div>
+          <div className="settings-logo-preview"><span>Current club logo</span>{form.logoUrl ? <img src={resolveMediaURL(form.logoUrl)} alt="Current uploaded club logo" onError={handleMediaError}/> : <div className="settings-logo-empty"><b>G</b><small>Logo not configured</small></div>}</div>
         </div>
       </div>
 

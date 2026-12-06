@@ -7,7 +7,7 @@ import {
   Image as ImageIcon, Instagram, Loader2, LogOut, Mail, MapPin, Menu, Moon, Newspaper, Phone,
   Repeat, Settings, Shield, Shirt, Star, Sun, Trophy, Twitter, Users, X, Youtube,
 } from 'lucide-react';
-import api, { getPublicContent, resolveMediaURL, setAuthToken } from './api';
+import api, { getPublicContent, handleMediaError, resolveMediaURL, setAuthToken } from './api';
 import { useSiteStore } from './store';
 import AdminManager from './AdminManager';
 import ClubSettingsManager from './ClubSettingsManager';
@@ -221,7 +221,7 @@ function Crest({ size = 'sm', source, useClubLogo = true, neutral = false, label
   const dim = CREST_SIZES[size] || CREST_SIZES.sm;
 
   if (logo) {
-    return <img src={resolveMediaURL(logo)} alt={label} loading="lazy" className={`${dim} shrink-0 rounded-full bg-white object-contain p-0.5 ring-2 ring-lime-400/60`} />;
+    return <img src={resolveMediaURL(logo)} alt={label} loading="lazy" onError={handleMediaError} className={`${dim} shrink-0 rounded-full bg-white object-contain p-0.5 ring-2 ring-lime-400/60`} />;
   }
   if (neutral) {
     return (
@@ -405,7 +405,7 @@ function NewsCard({ item, variant = 'default' }) {
   const to = `/news/${item.slug || item.id}`;
   const date = fmtDate(item.publishedAt);
   const img = item.imageUrl ? (
-    <img src={resolveMediaURL(item.imageUrl)} alt="" loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
+    <img src={resolveMediaURL(item.imageUrl)} alt="" loading="lazy" onError={handleMediaError} className="h-full w-full object-cover transition duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
   ) : (
     <div className={`flex h-full w-full items-center justify-center text-sm ${T.muted}`}>No image</div>
   );
@@ -452,7 +452,7 @@ function PlayerCard({ player }) {
       <Link to={`/players/${player.slug || player.id}`} className={`block ${T.focus}`}>
         <div className="relative aspect-[3/4] overflow-hidden bg-zinc-200 dark:bg-zinc-800">
           {player.photoUrl ? (
-            <img src={resolveMediaURL(player.photoUrl)} alt={`${player.name}`} loading="lazy" className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
+            <img src={resolveMediaURL(player.photoUrl)} alt={`${player.name}`} loading="lazy" onError={handleMediaError} className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-6xl font-bold text-zinc-400 dark:text-zinc-600" style={DISPLAY} aria-hidden="true">{initials(player.name)}</div>
           )}
@@ -844,7 +844,7 @@ function SponsorLogos({ sponsors, tone = 'light' }) {
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
       {sponsors.map((s) => {
         const inner = s.logoUrl ? (
-          <img src={resolveMediaURL(s.logoUrl)} alt={s.name} loading="lazy" className="max-h-14 w-auto max-w-full object-contain" />
+          <img src={resolveMediaURL(s.logoUrl)} alt={s.name} loading="lazy" onError={handleMediaError} className="max-h-14 w-auto max-w-full object-contain" />
         ) : (
           <span className="text-center text-sm font-bold text-zinc-800">{s.name}</span>
         );
@@ -904,7 +904,7 @@ function MediaOrIcon({ honor, onOpenImage, ratio = 'aspect-[16/10]', big = false
   }
   return (
     <button type="button" onClick={() => onOpenImage(resolveMediaURL(img))} aria-label={`View image: ${honor.title}`} className={`block w-full overflow-hidden bg-zinc-800 ${FOCUS}`}>
-      <img src={resolveMediaURL(img)} alt={honor.title} loading="lazy" className={`${ratio} h-full w-full object-cover transition duration-700 hover:scale-105 motion-reduce:transition-none motion-reduce:hover:scale-100`} />
+      <img src={resolveMediaURL(img)} alt={honor.title} loading="lazy" onError={handleMediaError} className={`${ratio} h-full w-full object-cover transition duration-700 hover:scale-105 motion-reduce:transition-none motion-reduce:hover:scale-100`} />
     </button>
   );
 }
@@ -956,7 +956,7 @@ function WinnerCard({ honor, onOpenImage }) {
     <article className={`group flex h-full flex-col overflow-hidden rounded-2xl border border-l-4 border-l-lime-500 bg-white transition duration-300 hover:-translate-y-0.5 hover:border-lime-500 motion-reduce:transition-none motion-reduce:hover:translate-y-0 dark:bg-zinc-900 ${T.border}`}>
       {img && (
         <button type="button" onClick={() => onOpenImage(resolveMediaURL(img))} aria-label={`View photo: ${honor.winnerName || honor.title}`} className={`block overflow-hidden bg-zinc-200 dark:bg-zinc-800 ${FOCUS}`}>
-          <img src={resolveMediaURL(img)} alt={honor.winnerName || honor.title} loading="lazy" className="aspect-[4/3] w-full object-cover object-top transition duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
+          <img src={resolveMediaURL(img)} alt={honor.winnerName || honor.title} loading="lazy" onError={handleMediaError} className="aspect-[4/3] w-full object-cover object-top transition duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
         </button>
       )}
       <div className="flex flex-1 flex-col p-5">
@@ -1140,7 +1140,7 @@ function HonorsPage() {
       {lightbox && (
         <div role="dialog" aria-modal="true" aria-label="Image viewer" onClick={() => setLightbox('')} className="fixed inset-0 z-[60] flex items-center justify-center bg-zinc-950/90 p-4">
           <button type="button" autoFocus onClick={() => setLightbox('')} aria-label="Close viewer" className={`absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white transition hover:bg-white/20 ${FOCUS}`}><X className="h-6 w-6" aria-hidden="true" /></button>
-          <img src={lightbox} alt="Enlarged honor" onClick={(e) => e.stopPropagation()} className="max-h-[90vh] max-w-full rounded-lg object-contain" />
+          <img src={lightbox} alt="Enlarged honor" onError={handleMediaError} onClick={(e) => e.stopPropagation()} className="max-h-[90vh] max-w-full rounded-lg object-contain" />
         </div>
       )}
     </>
@@ -1265,7 +1265,7 @@ function Hero({ settings, fixture }) {
   return (
     <section className="relative isolate overflow-hidden bg-zinc-950 text-white">
       {hasImage ? (
-        <img src={resolveMediaURL(settings.heroImageUrl)} alt="" fetchpriority="high" className="absolute inset-0 -z-10 h-full w-full object-cover" />
+        <img src={resolveMediaURL(settings.heroImageUrl)} alt="" fetchpriority="high" onError={handleMediaError} className="absolute inset-0 -z-10 h-full w-full object-cover" />
       ) : (
         <div aria-hidden="true" className="absolute inset-0 -z-10" style={{ backgroundImage: 'repeating-linear-gradient(90deg, #14230f 0 96px, #182b11 96px 192px)' }}>
           <div className="absolute left-1/2 top-1/2 h-[28rem] w-[28rem] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/10" />
@@ -1514,7 +1514,7 @@ function Home() {
         <div className="grid items-center gap-8 lg:grid-cols-2">
           <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-zinc-200 dark:bg-zinc-800">
             {historyItem?.imageUrl ? (
-              <img src={resolveMediaURL(historyItem.imageUrl)} alt="" loading="lazy" className="h-full w-full object-cover" />
+              <img src={resolveMediaURL(historyItem.imageUrl)} alt="" loading="lazy" onError={handleMediaError} className="h-full w-full object-cover" />
             ) : (
               <div className="flex h-full w-full items-center justify-center"><Crest size="xl" /></div>
             )}
@@ -1811,7 +1811,7 @@ function ClubHistory() {
               <li key={item.id}>
                 <article className={`${T.card} grid overflow-hidden lg:grid-cols-2`}>
                   <div className={`aspect-[4/3] bg-zinc-200 dark:bg-zinc-800 ${i % 2 === 1 ? 'lg:order-2' : ''}`}>
-                    {item.imageUrl ? <img src={resolveMediaURL(item.imageUrl)} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    {item.imageUrl ? <img src={resolveMediaURL(item.imageUrl)} alt="" loading="lazy" onError={handleMediaError} className="h-full w-full object-cover" />
                       : <div className="flex h-full w-full items-center justify-center"><Crest size="lg" /></div>}
                   </div>
                   <div className="flex flex-col justify-center p-6 sm:p-10">
@@ -1862,7 +1862,7 @@ function PublicDetail({ kind }) {
           <div className="grid gap-8 md:grid-cols-[320px_1fr]">
             <div className={`${T.card} overflow-hidden self-start`}>
               <div className="relative aspect-[3/4] bg-zinc-200 dark:bg-zinc-800">
-                {image ? <img src={resolveMediaURL(image)} alt={title} className="h-full w-full object-cover object-top" />
+                {image ? <img src={resolveMediaURL(image)} alt={title} onError={handleMediaError} className="h-full w-full object-cover object-top" />
                   : <div className="flex h-full w-full items-center justify-center text-7xl font-bold text-zinc-400 dark:text-zinc-600" style={DISPLAY} aria-hidden="true">{initials(title)}</div>}
                 <span className="absolute left-3 top-3 flex h-12 min-w-[3rem] items-center justify-center rounded-lg bg-lime-400 px-2 text-2xl font-bold text-zinc-950" style={DISPLAY}>{item.number ?? '—'}</span>
               </div>
@@ -1897,7 +1897,7 @@ function PublicDetail({ kind }) {
             <span className="rounded-full bg-lime-400/20 px-3 py-1 font-semibold text-lime-800 dark:text-lime-300">{item.category || 'Club news'}</span>
             {item.publishedAt && <span className={`inline-flex items-center gap-1.5 ${T.muted}`}><Clock className="h-4 w-4" aria-hidden="true" />{fmtDate(item.publishedAt, { day: 'numeric', month: 'long', year: 'numeric' })}</span>}
           </div>
-          {image && <div className="mb-8 aspect-[16/9] overflow-hidden rounded-2xl bg-zinc-200 dark:bg-zinc-800"><img src={resolveMediaURL(image)} alt={title} className="h-full w-full object-cover" /></div>}
+          {image && <div className="mb-8 aspect-[16/9] overflow-hidden rounded-2xl bg-zinc-200 dark:bg-zinc-800"><img src={resolveMediaURL(image)} alt={title} onError={handleMediaError} className="h-full w-full object-cover" /></div>}
           {item.summary && <p className={`mb-6 text-xl font-medium leading-relaxed ${T.heading}`}>{item.summary}</p>}
           <div className={`whitespace-pre-line text-lg leading-8 ${T.body}`}>{item.content || ''}</div>
           <Link to="/news" className={`${T.btnOutline} mt-10`}>Back to news</Link>
@@ -2106,16 +2106,22 @@ function ConnectionBanner() {
   useEffect(() => {
     let active = true;
     setState({ status: 'checking' });
-    api.get('/health', { timeout: 8000 })
-      .then(({ data }) => { if (active) setState({ status: data?.database === 'up' ? 'ok' : 'db' }); })
-      .catch((e) => {
-        if (!active) return;
-        // Database-down ONLY when the API explicitly answers 503 with database:"down".
-        // Everything else (ECONNREFUSED, no response, 5xx from the dev proxy, etc.)
-        // means the API itself is unreachable.
-        const isDbDown = e.response?.status === 503 && e.response?.data?.database === 'down';
-        setState({ status: isDbDown ? 'db' : 'network' });
-      });
+    // Cold Vercel starts (plus Neon resume) can exceed a few seconds, so allow a
+    // longer timeout and retry once on a transient network/timeout before
+    // declaring the API unreachable.
+    const attempt = (n) =>
+      api.get('/health', { timeout: 20000 })
+        .then(({ data }) => { if (active) setState({ status: data?.database === 'up' ? 'ok' : 'db' }); })
+        .catch((e) => {
+          if (!active) return;
+          // Database-down ONLY when the API explicitly answers 503 with database:"down".
+          const isDbDown = e.response?.status === 503 && e.response?.data?.database === 'down';
+          if (isDbDown) { setState({ status: 'db' }); return; }
+          // Network/timeout/unrelated 5xx: retry once before showing the warning.
+          if (n < 1) { attempt(n + 1); return; }
+          setState({ status: 'network' });
+        });
+    attempt(0);
     return () => { active = false; };
   }, [nonce]);
   if (state.status === 'ok' || state.status === 'checking') return null;
