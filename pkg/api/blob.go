@@ -47,7 +47,7 @@ func blobPut(ctx context.Context, data []byte, contentType, name string) (string
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", fmt.Errorf("blob upload failed: %s", strings.TrimSpace(string(body)))
+		return "", fmt.Errorf("blob upload failed: status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 	var out blobResult
 	if err := json.Unmarshal(body, &out); err != nil || out.URL == "" {

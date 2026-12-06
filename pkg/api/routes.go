@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"net/http"
 	"net/mail"
 	"net/url"
@@ -612,12 +613,14 @@ func uploadMedia(uploadDir string, db *gorm.DB) gin.HandlerFunc {
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBytes)
 		file, header, err := c.Request.FormFile("file")
 		if err != nil {
+			log.Printf("uploadMedia: parse multipart form failed: %v", err)
 			c.JSON(http.StatusBadRequest, gin.H{"error": "choose an image within the size limit"})
 			return
 		}
 		defer file.Close()
 		data, err := io.ReadAll(io.LimitReader(file, maxBytes+1))
 		if err != nil || len(data) == 0 || int64(len(data)) > maxBytes {
+			log.Printf("uploadMedia: read file failed (err=%v bytes=%d max=%d)", err, len(data), maxBytes)
 			c.JSON(http.StatusBadRequest, gin.H{"error": "image must be a non-empty file within the size limit"})
 			return
 		}
@@ -631,6 +634,7 @@ func uploadMedia(uploadDir string, db *gorm.DB) gin.HandlerFunc {
 		}
 		id := make([]byte, 16)
 		if _, err := rand.Read(id); err != nil {
+			log.Printf("uploadMedia: random id failed: %v", err)
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not store image"})
 			return
 		}
@@ -639,15 +643,19 @@ func uploadMedia(uploadDir string, db *gorm.DB) gin.HandlerFunc {
 		if useBlob {
 			storedURL, err = blobPut(c.Request.Context(), data, contentType, name)
 			if err != nil {
+				// Log the real cause (status/body) server-side; never expose secrets.
+				log.Printf("uploadMedia: blob put %q (type=%s bytes=%d) failed: %v", name, contentType, len(data), err)
 				c.JSON(http.StatusInternalServerError, gin.H{"error": "could not store image"})
 				return
 			}
 		} else {
 			if err := os.MkdirAll(uploadDir, 0750); err != nil {
+				log.Printf("uploadMedia: mkdir %q failed: %v", uploadDir, err)
 				c.JSON(http.StatusInternalServerError, gin.H{"error": "could not store image"})
 				return
 			}
 			if err := os.WriteFile(filepath.Join(uploadDir, name), data, 0640); err != nil {
+				log.Printf("uploadMedia: write %q failed: %v", name, err)
 				c.JSON(http.StatusInternalServerError, gin.H{"error": "could not store image"})
 				return
 			}
@@ -659,6 +667,7 @@ func uploadMedia(uploadDir string, db *gorm.DB) gin.HandlerFunc {
 			media.UploadedBy = id
 		}
 		if err := db.Create(&media).Error; err != nil {
+			log.Printf("uploadMedia: persist media record %q failed: %v", name, err)
 			if useBlob {
 				_ = blobDelete(c.Request.Context(), storedURL)
 			} else {
