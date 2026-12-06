@@ -50,6 +50,14 @@ function refreshAccessToken() {
   return refreshPromise;
 }
 
+// Proactive refresh entry point used by the store to keep the short-lived access
+// token fresh (e.g. on app bootstrap, tab focus, or a periodic tick) so an admin
+// session does not silently expire while browsing the public site. Shares the
+// same single-flight promise as the 401 retry path, so it never races itself.
+export function refreshSession() {
+  return refreshAccessToken();
+}
+
 // On an expired access token (401), transparently refresh once and retry.
 api.interceptors.response.use(
   (response) => response,

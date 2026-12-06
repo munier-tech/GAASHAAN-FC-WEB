@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import api, { getPublicContent, handleMediaError, resolveMediaURL, setAuthToken } from './api';
 import { useSiteStore } from './store';
+import { useTranslation, getActiveLocale } from './i18n';
+import LanguageSwitcher from './LanguageSwitcher';
 import AdminManager from './AdminManager';
 import ClubSettingsManager from './ClubSettingsManager';
 import MediaLibrary from './MediaLibrary';
@@ -120,12 +122,12 @@ const isClubName = (name) => /gaashaan/i.test(name || '');
 const fmtDate = (v, o = { day: 'numeric', month: 'short', year: 'numeric' }) => {
   if (!v) return '';
   const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, o);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(getActiveLocale(), o);
 };
 const fmtTime = (v) => {
   if (!v) return '';
   const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString(getActiveLocale(), { hour: '2-digit', minute: '2-digit' });
 };
 
 // Club timezone for official display. Fixtures may override it per-record.
@@ -133,12 +135,12 @@ const CLUB_TZ = 'Africa/Mogadishu';
 const fmtDateTZ = (v, tz, o = { day: 'numeric', month: 'short', year: 'numeric' }) => {
   if (!v) return '';
   const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { ...o, timeZone: tz || CLUB_TZ });
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(getActiveLocale(), { ...o, timeZone: tz || CLUB_TZ });
 };
 const fmtTimeTZ = (v, tz) => {
   if (!v) return '';
   const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZone: tz || CLUB_TZ });
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString(getActiveLocale(), { hour: '2-digit', minute: '2-digit', timeZone: tz || CLUB_TZ });
 };
 const kickoffMs = (i) => (i?.kickoff && !Number.isNaN(new Date(i.kickoff).getTime()) ? new Date(i.kickoff).getTime() : 0);
 const sortByKickoff = (list, dir = 'asc') => [...list].sort((a, b) => (dir === 'asc' ? kickoffMs(a) - kickoffMs(b) : kickoffMs(b) - kickoffMs(a)));
@@ -146,7 +148,7 @@ const sortByKickoff = (list, dir = 'asc') => [...list].sort((a, b) => (dir === '
 function groupByMonth(list) {
   return list.reduce((acc, item) => {
     const d = item.kickoff ? new Date(item.kickoff) : null;
-    const key = d && !Number.isNaN(d.getTime()) ? d.toLocaleString(undefined, { month: 'long', year: 'numeric' }) : 'Date to be confirmed';
+    const key = d && !Number.isNaN(d.getTime()) ? d.toLocaleString(getActiveLocale(), { month: 'long', year: 'numeric' }) : 'Date to be confirmed';
     (acc[key] = acc[key] || []).push(item);
     return acc;
   }, {});
@@ -216,6 +218,7 @@ function useFetch(endpoint) {
 const CREST_SIZES = { xs: 'h-8 w-8', sm: 'h-10 w-10', md: 'h-14 w-14 sm:h-16 sm:w-16', lg: 'h-24 w-24', xl: 'h-32 w-32 sm:h-44 sm:w-44' };
 
 function Crest({ size = 'sm', source, useClubLogo = true, neutral = false, label = 'Gaashaan Football Club crest' }) {
+  const { t } = useTranslation();
   const configuredLogo = useSiteStore((s) => s.clubSettings?.logoUrl);
   const logo = source || (useClubLogo ? configuredLogo : '');
   const dim = CREST_SIZES[size] || CREST_SIZES.sm;
@@ -225,13 +228,13 @@ function Crest({ size = 'sm', source, useClubLogo = true, neutral = false, label
   }
   if (neutral) {
     return (
-      <div role="img" aria-label="Opponent badge not provided" className={`${dim} flex shrink-0 items-center justify-center rounded-full border-2 border-dashed border-zinc-400 bg-zinc-100 text-zinc-500 dark:border-zinc-600 dark:bg-zinc-800`}>
+      <div role="img" aria-label={t('Opponent badge not provided')} className={`${dim} flex shrink-0 items-center justify-center rounded-full border-2 border-dashed border-zinc-400 bg-zinc-100 text-zinc-500 dark:border-zinc-600 dark:bg-zinc-800`}>
         <span className="text-lg font-bold" style={DISPLAY}>?</span>
       </div>
     );
   }
   return (
-    <div role="img" aria-label="Club crest placeholder" className={`${dim} flex shrink-0 items-center justify-center rounded-full bg-lime-400 text-zinc-950 ring-2 ring-lime-300/60`}>
+    <div role="img" aria-label={t('Club crest placeholder')} className={`${dim} flex shrink-0 items-center justify-center rounded-full bg-lime-400 text-zinc-950 ring-2 ring-lime-300/60`}>
       <span className="text-2xl font-bold" style={DISPLAY}>G</span>
     </div>
   );
@@ -262,8 +265,9 @@ function Skeleton({ className = '' }) {
 }
 
 function CardSkeletons({ count = 3, tall = false }) {
+  const { t } = useTranslation();
   return (
-    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="Loading">
+    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label={t('Loading')}>
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className={`${T.card} overflow-hidden`}>
           <Skeleton className={`${tall ? 'aspect-[3/4]' : 'aspect-[16/10]'} rounded-none`} />
@@ -275,8 +279,9 @@ function CardSkeletons({ count = 3, tall = false }) {
 }
 
 function ListSkeletons({ count = 4 }) {
+  const { t } = useTranslation();
   return (
-    <div className="space-y-3" role="status" aria-label="Loading">
+    <div className="space-y-3" role="status" aria-label={t('Loading')}>
       {Array.from({ length: count }).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)}
     </div>
   );
@@ -313,8 +318,9 @@ function Reveal({ children, className = '' }) {
 }
 
 function Breadcrumbs({ items }) {
+  const { t } = useTranslation();
   return (
-    <nav aria-label="Breadcrumb" className="mb-5">
+    <nav aria-label={t('Breadcrumb')} className="mb-5">
       <ol className="flex flex-wrap items-center gap-1.5 text-sm text-zinc-300">
         {items.map((item, i) => {
           const last = i === items.length - 1;
@@ -377,10 +383,11 @@ function PageFade({ children }) {
 }
 
 function ClubFacts({ settings, dark = false }) {
+  const { t } = useTranslation();
   const items = [
-    { Icon: Trophy, label: 'Founded', value: settings?.foundedYear },
-    { Icon: Users, label: 'Squad', value: settings?.squadSize },
-    { Icon: MapPin, label: 'Stadium', value: settings?.stadium?.trim?.() },
+    { Icon: Trophy, label: t('Founded year'), value: settings?.foundedYear },
+    { Icon: Users, label: t('Squad'), value: settings?.squadSize },
+    { Icon: MapPin, label: t('Stadium'), value: settings?.stadium?.trim?.() },
   ].filter((i) => i.value !== null && i.value !== undefined && i.value !== '');
   if (!items.length) return null;
   return (
@@ -402,16 +409,17 @@ function ClubFacts({ settings, dark = false }) {
    CARDS
    ===================================================================== */
 function NewsCard({ item, variant = 'default' }) {
+  const { t } = useTranslation();
   const to = `/news/${item.slug || item.id}`;
   const date = fmtDate(item.publishedAt);
   const img = item.imageUrl ? (
     <img src={resolveMediaURL(item.imageUrl)} alt="" loading="lazy" onError={handleMediaError} className="h-full w-full object-cover transition duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
   ) : (
-    <div className={`flex h-full w-full items-center justify-center text-sm ${T.muted}`}>No image</div>
+    <div className={`flex h-full w-full items-center justify-center text-sm ${T.muted}`}>{t('No image')}</div>
   );
   const meta = (
     <div className="flex flex-wrap items-center gap-3 text-xs">
-      <span className="rounded-full bg-lime-400/20 px-2.5 py-0.5 font-semibold text-lime-800 dark:text-lime-300">{item.category || 'Club news'}</span>
+      <span className="rounded-full bg-lime-400/20 px-2.5 py-0.5 font-semibold text-lime-800 dark:text-lime-300">{item.category || t('Club news')}</span>
       {date && <span className={`inline-flex items-center gap-1 ${T.muted}`}><Clock className="h-3.5 w-3.5" aria-hidden="true" />{date}</span>}
     </div>
   );
@@ -439,7 +447,7 @@ function NewsCard({ item, variant = 'default' }) {
           {meta}
           <h3 className={`mt-3 font-bold leading-snug ${T.heading} ${featured ? 'text-2xl sm:text-3xl' : 'text-lg'}`}>{item.headline}</h3>
           <p className={`mt-2 line-clamp-3 text-sm leading-relaxed ${T.muted}`}>{item.summary}</p>
-          <span className={`mt-auto inline-flex items-center gap-1.5 pt-4 text-sm font-bold ${T.accent}`}>Read more <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></span>
+          <span className={`mt-auto inline-flex items-center gap-1.5 pt-4 text-sm font-bold ${T.accent}`}>{t('Read more')} <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></span>
         </div>
       </Link>
     </article>
@@ -447,6 +455,7 @@ function NewsCard({ item, variant = 'default' }) {
 }
 
 function PlayerCard({ player }) {
+  const { t } = useTranslation();
   return (
     <article className={`${T.card} ${T.cardHover} group overflow-hidden`}>
       <Link to={`/players/${player.slug || player.id}`} className={`block ${T.focus}`}>
@@ -459,7 +468,7 @@ function PlayerCard({ player }) {
           <span className="absolute left-3 top-3 flex h-11 min-w-[2.75rem] items-center justify-center rounded-lg bg-lime-400 px-2 text-xl font-bold text-zinc-950" style={DISPLAY}>{player.number ?? '—'}</span>
         </div>
         <div className="p-4">
-          <p className={`text-sm font-semibold ${T.accent}`}>{player.position || 'Player'}</p>
+          <p className={`text-sm font-semibold ${T.accent}`}>{player.position || t('Player')}</p>
           <h3 className={`mt-0.5 text-2xl font-bold uppercase leading-tight ${T.heading}`} style={DISPLAY}>{player.name}</h3>
         </div>
       </Link>
@@ -468,6 +477,7 @@ function PlayerCard({ player }) {
 }
 
 function ResultCard({ item }) {
+  const { t } = useTranslation();
   const outcome = outcomeFor(item);
   const tz = item.timezone || CLUB_TZ;
   const date = fmtDateTZ(item.kickoff, tz);
@@ -476,10 +486,10 @@ function ResultCard({ item }) {
   return (
     <div className={`${T.card} ${T.cardHover} border-l-4 p-4 sm:p-5 ${outcome?.label === 'Win' ? 'border-l-lime-500' : outcome?.label === 'Loss' ? 'border-l-red-500' : 'border-l-zinc-400'}`}>
       <div className={`mb-4 flex flex-wrap items-center justify-between gap-2 text-sm ${T.muted}`}>
-        <span className="font-semibold">{item.competition || 'Match'}{date ? ` · ${date}` : ''}{time ? ` · ${time}` : ''}{end ? `–${end}` : ''}</span>
+        <span className="font-semibold">{item.competition || t('Match')}{date ? ` · ${date}` : ''}{time ? ` · ${time}` : ''}{end ? `–${end}` : ''}</span>
         <span className="flex items-center gap-2">
-          <span className="rounded-full bg-zinc-200 px-2.5 py-0.5 font-semibold text-zinc-700 dark:bg-zinc-700 dark:text-zinc-200">FT</span>
-          {outcome && <span className={`rounded-full px-2.5 py-0.5 font-semibold ${outcome.cls}`}>{outcome.label}</span>}
+          <span className="rounded-full bg-zinc-200 px-2.5 py-0.5 font-semibold text-zinc-700 dark:bg-zinc-700 dark:text-zinc-200">{t('Full time')}</span>
+          {outcome && <span className={`rounded-full px-2.5 py-0.5 font-semibold ${outcome.cls}`}>{t(outcome.label)}</span>}
         </span>
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
@@ -494,6 +504,7 @@ function ResultCard({ item }) {
 }
 
 function LiveCard({ item }) {
+  const { t } = useTranslation();
   const now = useNow(true);
   const clock = matchClock(item, now);
   const tz = item.timezone || CLUB_TZ;
@@ -502,10 +513,10 @@ function LiveCard({ item }) {
   return (
     <div className={`${T.card} border-l-4 border-l-red-500 p-4 sm:p-5`}>
       <div className={`mb-4 flex flex-wrap items-center justify-between gap-2 text-sm ${T.muted}`}>
-        <span className="font-semibold">{item.competition || 'Match'}{item.venue ? ` · ${item.venue}` : ''}</span>
+        <span className="font-semibold">{item.competition || t('Match')}{item.venue ? ` · ${item.venue}` : ''}</span>
         <span className="inline-flex items-center gap-2 rounded-full bg-red-500/15 px-2.5 py-0.5 font-semibold text-red-600 dark:text-red-300">
           <span className="h-2 w-2 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none" aria-hidden="true" />
-          {item.paused ? 'Paused' : `${clock.period} ${clock.clock}`}
+          {item.paused ? t('Paused') : `${t(clock.period)} ${clock.clock}`}
         </span>
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
@@ -516,7 +527,7 @@ function LiveCard({ item }) {
         <Team name={item.awayTeam} crest={item.awayCrestUrl} size="sm" inline />
       </div>
       <p className="mt-3 text-center text-xs text-zinc-500 dark:text-zinc-400">
-        Kickoff {fmtTimeTZ(item.kickoff, tz)}{end ? ` · End ${end}` : ''}{item.venue ? ` · ${item.venue}` : ''}
+        {t('Kickoff')} {fmtTimeTZ(item.kickoff, tz)}{end ? ` · ${t('End')} ${end}` : ''}{item.venue ? ` · ${item.venue}` : ''}
       </p>
     </div>
   );
@@ -538,13 +549,14 @@ function buildRows(starters, formation) {
 const PITCH_BG = { backgroundImage: 'repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 40px, transparent 40px 80px)' };
 
 function PitchPlayer({ p }) {
-  const name = p.name || p.playerName || 'Player';
+  const { t } = useTranslation();
+  const name = p.name || p.playerName || t('Player');
   const num = p.number ?? p.shirtNumber ?? '';
   return (
     <div className="flex w-20 flex-col items-center text-center">
       <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-lime-400 text-base font-bold text-zinc-950 sm:h-10 sm:w-10" style={DISPLAY}>
         {num}
-        {p.captain && <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-white text-[10px] font-bold text-zinc-950" title="Captain">C</span>}
+        {p.captain && <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-white text-[10px] font-bold text-zinc-950" title={t('Captain')}>C</span>}
       </span>
       <span className="mt-1 line-clamp-2 text-xs font-semibold leading-tight text-white">{name}</span>
     </div>
@@ -552,15 +564,16 @@ function PitchPlayer({ p }) {
 }
 
 function LineupPanel({ lineup, id, team, onDark = false }) {
+  const { t } = useTranslation();
   const hasXY = lineup.starters.every((p) => typeof p.x === 'number' && typeof p.y === 'number');
   const rows = hasXY ? null : buildRows(lineup.starters, lineup.formation);
-  const name = (p) => p.name || p.playerName || 'Player';
+  const name = (p) => p.name || p.playerName || t('Player');
   const num = (p) => p.number ?? p.shirtNumber ?? '';
   const subs = lineup.substitutes || [];
   return (
     <div id={id} className={`border-t px-4 py-6 sm:px-8 ${onDark ? 'border-zinc-800' : T.border}`}>
       <h3 className={`mb-4 text-center text-3xl font-bold uppercase ${onDark ? 'text-white' : T.heading}`} style={DISPLAY}>
-        {team ? `${team} · ` : ''}Starting eleven{lineup.formation ? ` · ${lineup.formation}` : ''}
+        {team ? `${team} · ` : ''}{t('Starting eleven')}{lineup.formation ? ` · ${lineup.formation}` : ''}
       </h3>
       {hasXY ? (
         <div className="relative mx-auto aspect-[3/4] max-w-md overflow-hidden rounded-xl border-2 border-white/25 bg-green-700" style={PITCH_BG}>
@@ -587,7 +600,7 @@ function LineupPanel({ lineup, id, team, onDark = false }) {
           {lineup.starters.map((p, i) => (
             <li key={`${name(p)}-${i}`} className={`flex items-center gap-3 rounded-lg border px-3 py-2 ${onDark ? 'border-zinc-800 bg-zinc-900' : `${T.border} ${T.alt}`}`}>
               <span className="flex h-8 w-8 items-center justify-center rounded-md bg-lime-400 text-sm font-bold text-zinc-950">{num(p) || '–'}</span>
-              <span className={`text-sm font-semibold ${onDark ? 'text-white' : T.heading}`}>{name(p)}{p.captain ? ' (C)' : ''}</span>
+              <span className={`text-sm font-semibold ${onDark ? 'text-white' : T.heading}`}>{name(p)}{p.captain ? ` (${t('Captain')})` : ''}</span>
               {p.position && <span className={`ml-auto text-xs ${onDark ? 'text-zinc-400' : T.muted}`}>{p.position}</span>}
             </li>
           ))}
@@ -595,7 +608,7 @@ function LineupPanel({ lineup, id, team, onDark = false }) {
       )}
       {subs.length > 0 && (
         <div className="mx-auto mt-6 max-w-2xl">
-          <h4 className={`mb-3 text-2xl font-bold uppercase ${onDark ? 'text-white' : T.heading}`} style={DISPLAY}>Substitutes</h4>
+          <h4 className={`mb-3 text-2xl font-bold uppercase ${onDark ? 'text-white' : T.heading}`} style={DISPLAY}>{t('Substitutes')}</h4>
           <ul className="flex flex-wrap gap-2">
             {subs.map((p, i) => (
               <li key={`${name(p)}-${i}`} className={`flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-sm font-semibold ${onDark ? 'border-zinc-700 bg-zinc-900 text-white' : `${T.borderStrong} ${T.alt} ${T.heading}`}`}>
@@ -617,7 +630,7 @@ function LineupBoard({ fixture, lineups, id, onDark = false }) {
   return (
     <div id={id}>
       {lineups.length > 1 && (
-        <div role="group" aria-label="Choose team lineup" className="flex flex-wrap justify-center gap-2 px-4 pt-5">
+        <div role="group" aria-label={t('Choose team lineup')} className="flex flex-wrap justify-center gap-2 px-4 pt-5">
           {lineups.map((l) => (
             <button
               key={l.side}
@@ -656,6 +669,7 @@ function ThemeToggle({ theme, toggle, className = '' }) {
 
 function DesktopNav() {
   const { pathname } = useLocation();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(null);
   const wrap = useRef(null);
   const timer = useRef(null);
@@ -676,12 +690,12 @@ function DesktopNav() {
   const active = 'bg-lime-400/20 text-lime-800 dark:text-lime-300';
 
   return (
-    <nav ref={wrap} aria-label="Main" className="hidden items-center gap-1 lg:flex">
+    <nav ref={wrap} aria-label={t('Main')} className="hidden items-center gap-1 lg:flex">
       {navigation.map((item) => {
         if (!item.children) {
           return (
             <NavLink key={item.label} to={item.to} end={item.to === '/'} className={({ isActive }) => `${base} ${FOCUS} ${isActive ? active : idle}`}>
-              {item.label}
+              {t(item.label)}
             </NavLink>
           );
         }
@@ -710,7 +724,7 @@ function DesktopNav() {
               }}
               className={`${base} ${FOCUS} ${groupActive || isOpen ? active : idle}`}
             >
-              {item.label}
+              {t(item.label)}
               <ChevronDown className={`h-4 w-4 transition-transform duration-200 motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
             </button>
             <div className={`absolute left-0 top-full z-50 w-64 pt-2 transition duration-200 motion-reduce:transition-none ${isOpen ? 'visible translate-y-0 opacity-100' : 'invisible -translate-y-1 opacity-0'}`}>
@@ -720,8 +734,8 @@ function DesktopNav() {
                     <NavLink to={c.to} className={({ isActive }) => `block rounded-lg px-3 py-2.5 transition ${FOCUS} ${isActive ? 'bg-lime-400/20' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}>
                       {({ isActive }) => (
                         <>
-                          <span className={`block text-sm font-semibold ${isActive ? 'text-lime-800 dark:text-lime-300' : T.heading}`}>{c.label}</span>
-                          <span className={`block text-xs ${T.muted}`}>{c.desc}</span>
+                          <span className={`block text-sm font-semibold ${isActive ? 'text-lime-800 dark:text-lime-300' : T.heading}`}>{t(c.label)}</span>
+                          <span className={`block text-xs ${T.muted}`}>{t(c.desc)}</span>
                         </>
                       )}
                     </NavLink>
@@ -738,6 +752,7 @@ function DesktopNav() {
 
 function MobileNav({ open }) {
   const { pathname } = useLocation();
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState(null);
   useEffect(() => {
     const g = navigation.find((i) => i.children?.some((c) => pathname.startsWith(c.to)));
@@ -748,14 +763,14 @@ function MobileNav({ open }) {
   return (
     <div className={`grid transition-[grid-template-rows] duration-300 motion-reduce:transition-none lg:hidden ${open ? 'visible grid-rows-[1fr]' : 'invisible grid-rows-[0fr]'}`}>
       <div className="overflow-hidden">
-        <nav aria-label="Mobile" className={`border-t bg-white dark:bg-zinc-950 ${T.border}`}>
+        <nav aria-label={t('Mobile')} className={`border-t bg-white dark:bg-zinc-950 ${T.border}`}>
           <ul className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-4 sm:px-6">
             {navigation.map((item) => (
               <li key={item.label}>
                 {item.children ? (
                   <>
                     <button type="button" aria-expanded={expanded === item.label} onClick={() => setExpanded(expanded === item.label ? null : item.label)} className={`${row} ${T.body} hover:bg-zinc-100 dark:hover:bg-zinc-800 ${FOCUS}`}>
-                      {item.label}
+                      {t(item.label)}
                       <ChevronDown className={`h-5 w-5 transition-transform duration-200 motion-reduce:transition-none ${expanded === item.label ? 'rotate-180' : ''}`} aria-hidden="true" />
                     </button>
                     <div className={`grid transition-[grid-template-rows] duration-200 motion-reduce:transition-none ${expanded === item.label ? 'visible grid-rows-[1fr]' : 'invisible grid-rows-[0fr]'}`}>
@@ -763,7 +778,7 @@ function MobileNav({ open }) {
                         {item.children.map((c) => (
                           <li key={c.to}>
                             <NavLink to={c.to} className={({ isActive }) => `ml-3 block rounded-lg border-l-2 px-4 py-2.5 text-base transition ${isActive ? 'border-lime-500 bg-lime-400/20 font-semibold text-lime-800 dark:text-lime-300' : `border-zinc-200 dark:border-zinc-800 ${T.body} hover:bg-zinc-100 dark:hover:bg-zinc-800`}`}>
-                              {c.label}
+                              {t(c.label)}
                             </NavLink>
                           </li>
                         ))}
@@ -772,7 +787,7 @@ function MobileNav({ open }) {
                   </>
                 ) : (
                   <NavLink to={item.to} end={item.to === '/'} className={({ isActive }) => `${row} ${isActive ? 'bg-lime-400/20 text-lime-800 dark:text-lime-300' : `${T.body} hover:bg-zinc-100 dark:hover:bg-zinc-800`}`}>
-                    {item.label}
+                    {t(item.label)}
                   </NavLink>
                 )}
               </li>
@@ -787,6 +802,7 @@ function MobileNav({ open }) {
 function Header({ theme, toggle }) {
   const { menuOpen, setMenuOpen } = useSiteStore();
   const clubName = useSiteStore((s) => s.clubSettings?.name);
+  const { t } = useTranslation();
   const { pathname } = useLocation();
   useEffect(() => setMenuOpen(false), [pathname, setMenuOpen]);
   useEffect(() => {
@@ -798,24 +814,25 @@ function Header({ theme, toggle }) {
   return (
     <header className={`sticky top-0 z-40 w-full border-b bg-white dark:bg-zinc-950 ${T.border}`}>
       <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <Link to="/" className={`flex items-center gap-3 rounded-lg ${FOCUS}`} aria-label="Gaashaan Football Club home">
+        <Link to="/" className={`flex items-center gap-3 rounded-lg ${FOCUS}`} aria-label={`${clubName} — ${t('Home')}`}>
           <Crest size="sm" />
           <span className="flex flex-col leading-none">
             <b className={`text-xl font-bold uppercase tracking-wide ${T.heading}`} style={DISPLAY}>{clubName || 'Gaashaan'}</b>
-            <span className={`text-xs font-medium ${T.muted}`}>Football Club</span>
+            <span className={`text-xs font-medium ${T.muted}`}>{t('Football Club')}</span>
           </span>
         </Link>
 
         <DesktopNav />
 
         <div className="flex items-center gap-2">
+          <LanguageSwitcher className="hidden md:inline-flex" />
           <ThemeToggle theme={theme} toggle={toggle} className="hidden sm:flex" />
-          <Link to="/admin/login" className={`${T.btnOutline} hidden !py-2 sm:inline-flex`}>Admin</Link>
+          <Link to="/admin/dashboard" className={`${T.btnOutline} hidden !py-2 sm:inline-flex`}>{t('Admin')}</Link>
           <button
             type="button"
             className={`flex h-10 w-10 items-center justify-center rounded-lg border transition hover:bg-zinc-100 dark:hover:bg-zinc-800 lg:hidden ${T.borderStrong} ${T.body} ${FOCUS}`}
             onClick={() => setMenuOpen(!menuOpen)}
-            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-label={menuOpen ? t('Close menu') : t('Open menu')}
             aria-expanded={menuOpen}
           >
             {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -826,9 +843,10 @@ function Header({ theme, toggle }) {
       <MobileNav open={menuOpen} />
       {menuOpen && (
         <div className={`border-t px-4 py-3 sm:hidden ${T.border} bg-white dark:bg-zinc-950`}>
-          <div className="mx-auto flex max-w-7xl items-center justify-between">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-2">
+            <LanguageSwitcher />
             <ThemeToggle theme={theme} toggle={toggle} />
-            <Link to="/admin/login" className={T.btnOutline}>Admin</Link>
+            <Link to="/admin/dashboard" className={T.btnOutline}>{t('Admin')}</Link>
           </div>
         </div>
       )}
@@ -894,6 +912,7 @@ function FilterSelect({ label, value, onChange, options, allLabel }) {
 
 /* ---------- Club achievement cards (dark "trophy cabinet") ---------- */
 function MediaOrIcon({ honor, onOpenImage, ratio = 'aspect-[16/10]', big = false }) {
+  const { t } = useTranslation();
   const img = honor.imageUrl || honor.certificateImageUrl;
   if (!img) {
     return (
@@ -903,25 +922,26 @@ function MediaOrIcon({ honor, onOpenImage, ratio = 'aspect-[16/10]', big = false
     );
   }
   return (
-    <button type="button" onClick={() => onOpenImage(resolveMediaURL(img))} aria-label={`View image: ${honor.title}`} className={`block w-full overflow-hidden bg-zinc-800 ${FOCUS}`}>
+    <button type="button" onClick={() => onOpenImage(resolveMediaURL(img))} aria-label={`${t('View image')}: ${honor.title}`} className={`block w-full overflow-hidden bg-zinc-800 ${FOCUS}`}>
       <img src={resolveMediaURL(img)} alt={honor.title} loading="lazy" onError={handleMediaError} className={`${ratio} h-full w-full object-cover transition duration-700 hover:scale-105 motion-reduce:transition-none motion-reduce:hover:scale-100`} />
     </button>
   );
 }
 
 function FeaturedAchievement({ honor, onOpenImage }) {
+  const { t } = useTranslation();
   const date = fmtLong(honor.awardDate);
   return (
     <article className="grid overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 dark:bg-zinc-950 md:grid-cols-2">
       <div className="min-h-[16rem]"><MediaOrIcon honor={honor} onOpenImage={onOpenImage} ratio="aspect-[4/3] md:aspect-auto md:h-full" big /></div>
       <div className="flex flex-col justify-center p-7 sm:p-10">
-        <span className="inline-flex w-fit items-center gap-2 rounded-full bg-lime-400/15 px-3 py-1 text-sm font-semibold text-lime-300"><Star className="h-3.5 w-3.5" aria-hidden="true" />Latest achievement</span>
+        <span className="inline-flex w-fit items-center gap-2 rounded-full bg-lime-400/15 px-3 py-1 text-sm font-semibold text-lime-300"><Star className="h-3.5 w-3.5" aria-hidden="true" />{t('Latest achievement')}</span>
         {honor.year && <p className="mt-4 text-8xl font-extrabold italic leading-none text-lime-400" style={DISPLAY}>{honor.year}</p>}
         <h3 className="mt-2 text-4xl font-bold uppercase leading-tight text-white sm:text-5xl" style={DISPLAY}>{honor.title}</h3>
         <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-zinc-300">
           {honor.competition && <span className="font-semibold">{honor.competition}</span>}
           {honor.category && <span>{honor.category}</span>}
-          {date && <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-4 w-4 text-lime-400" aria-hidden="true" />Achieved {date}</span>}
+          {date && <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-4 w-4 text-lime-400" aria-hidden="true" />{t('Achieved')} {date}</span>}
         </div>
         {honor.description && <p className="mt-4 line-clamp-4 leading-relaxed text-zinc-300">{honor.description}</p>}
       </div>
@@ -930,6 +950,7 @@ function FeaturedAchievement({ honor, onOpenImage }) {
 }
 
 function AchievementCard({ honor, onOpenImage }) {
+  const { t } = useTranslation();
   const date = fmtLong(honor.awardDate);
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 transition duration-300 hover:-translate-y-0.5 hover:border-lime-400 motion-reduce:transition-none motion-reduce:hover:translate-y-0 dark:bg-zinc-950">
@@ -941,7 +962,7 @@ function AchievementCard({ honor, onOpenImage }) {
         {honor.category && <span className="w-fit rounded-full bg-lime-400/15 px-2.5 py-0.5 text-xs font-semibold text-lime-300">{honor.category}</span>}
         <h3 className="mt-3 text-3xl font-bold uppercase leading-tight text-white" style={DISPLAY}>{honor.title}</h3>
         {honor.competition && <p className="mt-1 text-sm font-semibold text-zinc-300">{honor.competition}</p>}
-        {date && <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-zinc-400"><CalendarDays className="h-4 w-4 text-lime-400" aria-hidden="true" />Achieved {date}</p>}
+        {date && <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-zinc-400"><CalendarDays className="h-4 w-4 text-lime-400" aria-hidden="true" />{t('Achieved')} {date}</p>}
         {honor.description && <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-zinc-400">{honor.description}</p>}
       </div>
     </article>
@@ -950,12 +971,13 @@ function AchievementCard({ honor, onOpenImage }) {
 
 /* ---------- Award winner cards (light / theme aware) ---------- */
 function WinnerCard({ honor, onOpenImage }) {
+  const { t } = useTranslation();
   const img = honor.imageUrl;
   const date = fmtLong(honor.awardDate);
   return (
     <article className={`group flex h-full flex-col overflow-hidden rounded-2xl border border-l-4 border-l-lime-500 bg-white transition duration-300 hover:-translate-y-0.5 hover:border-lime-500 motion-reduce:transition-none motion-reduce:hover:translate-y-0 dark:bg-zinc-900 ${T.border}`}>
       {img && (
-        <button type="button" onClick={() => onOpenImage(resolveMediaURL(img))} aria-label={`View photo: ${honor.winnerName || honor.title}`} className={`block overflow-hidden bg-zinc-200 dark:bg-zinc-800 ${FOCUS}`}>
+        <button type="button" onClick={() => onOpenImage(resolveMediaURL(img))} aria-label={`${t('View photo')}: ${honor.winnerName || honor.title}`} className={`block overflow-hidden bg-zinc-200 dark:bg-zinc-800 ${FOCUS}`}>
           <img src={resolveMediaURL(img)} alt={honor.winnerName || honor.title} loading="lazy" onError={handleMediaError} className="aspect-[4/3] w-full object-cover object-top transition duration-700 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
         </button>
       )}
@@ -967,14 +989,14 @@ function WinnerCard({ honor, onOpenImage }) {
             {honor.category && <p className={`truncate text-xs ${T.muted}`}>{honor.category}</p>}
           </div>
         </div>
-        <h3 className={`mt-4 text-3xl font-bold uppercase leading-tight ${T.heading}`} style={DISPLAY}>{honor.winnerName || 'Winner to be announced'}</h3>
+        <h3 className={`mt-4 text-3xl font-bold uppercase leading-tight ${T.heading}`} style={DISPLAY}>{honor.winnerName || t('Winner to be announced')}</h3>
         {honor.winnerType && <span className="mt-2 w-fit rounded-full bg-lime-400/20 px-2.5 py-0.5 text-xs font-semibold text-lime-800 dark:text-lime-300">{honor.winnerType}</span>}
         {honor.competition && <p className={`mt-3 text-sm font-semibold ${T.body}`}>{honor.competition}</p>}
-        {date && <p className={`mt-1 inline-flex items-center gap-1.5 text-sm ${T.muted}`}><CalendarDays className="h-4 w-4" aria-hidden="true" />Awarded {date}</p>}
+        {date && <p className={`mt-1 inline-flex items-center gap-1.5 text-sm ${T.muted}`}><CalendarDays className="h-4 w-4" aria-hidden="true" />{t('Awarded')} {date}</p>}
         {honor.description && <p className={`mt-3 line-clamp-3 text-sm leading-relaxed ${T.muted}`}>{honor.description}</p>}
         {honor.certificateImageUrl && (
           <button type="button" onClick={() => onOpenImage(resolveMediaURL(honor.certificateImageUrl))} className={`mt-auto inline-flex items-center gap-1.5 pt-4 text-sm font-bold ${T.accent} transition hover:gap-2.5 ${FOCUS} rounded`}>
-            View certificate <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            {t('View certificate')} <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
       </div>
@@ -985,6 +1007,7 @@ function WinnerCard({ honor, onOpenImage }) {
 /* ---------- page ---------- */
 function HonorsPage() {
   const state = useFetch('/honors');
+  const { t } = useTranslation();
   const [mode, setMode] = useState('all');
   const [category, setCategory] = useState('all');
   const [year, setYear] = useState('all');
@@ -1020,28 +1043,28 @@ function HonorsPage() {
 
   const showAchievements = mode === 'all' || mode === 'achievements';
   const showWinners = mode === 'all' || mode === 'winners';
-  const modes = [['all', 'All honors', classified.length], ['achievements', 'Club achievements', achievementsAll.length], ['winners', 'Award winners', winnersAll.length]];
+  const modes = [['all', t('All honors'), classified.length], ['achievements', t('Club achievements'), achievementsAll.length], ['winners', t('Award winners'), winnersAll.length]];
   const stats = [
-    { Icon: Trophy, label: 'Club achievements', value: achievementsAll.length },
-    { Icon: Award, label: 'Award winners', value: winnersAll.length },
-    { Icon: CalendarDays, label: 'Latest year', value: years[0] || '—' },
+    { Icon: Trophy, label: t('Club achievements'), value: achievementsAll.length },
+    { Icon: Award, label: t('Award winners'), value: winnersAll.length },
+    { Icon: CalendarDays, label: t('Latest year'), value: years[0] || '—' },
   ];
 
   return (
     <>
       <PageHeader
-        title="Honors"
-        description="Recognizing the people behind our awards and the milestones achieved by our club."
-        crumbs={[{ label: 'Home', to: '/' }, { label: 'Honors' }]}
+        title={t('Honors')}
+        description={t('Recognizing the people behind our awards and the milestones achieved by our club.')}
+        crumbs={[{ label: t('Home'), to: '/' }, { label: t('Honors') }]}
       />
 
       {/* summary + controls */}
       <section className="bg-white py-10 dark:bg-zinc-950">
         <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           {state.loading ? (
-            <div role="status" aria-label="Loading honors" className="grid gap-4 sm:grid-cols-3"><Skeleton className="h-24" /><Skeleton className="h-24" /><Skeleton className="h-24" /></div>
+            <div role="status" aria-label={t('Loading honors')} className="grid gap-4 sm:grid-cols-3"><Skeleton className="h-24" /><Skeleton className="h-24" /><Skeleton className="h-24" /></div>
           ) : classified.length === 0 ? (
-            <HonorsEmpty title="No honors published yet" message="Club achievements and award winners will appear here once they are published." />
+            <HonorsEmpty title={t('No honors published yet')} message={t('Club achievements and award winners will appear here once they are published.')} />
           ) : (
             <>
               <div className="grid gap-4 sm:grid-cols-3">
@@ -1057,7 +1080,7 @@ function HonorsPage() {
               </div>
 
               <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
-                <div role="group" aria-label="Choose what to show" className={`inline-flex flex-wrap gap-1 rounded-xl border p-1 ${T.border}`}>
+                <div role="group" aria-label={t('Choose what to show')} className={`inline-flex flex-wrap gap-1 rounded-xl border p-1 ${T.border}`}>
                   {modes.map(([key, label, count]) => (
                     <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${FOCUS} ${mode === key ? 'bg-lime-400 text-zinc-950' : `${T.body} hover:bg-zinc-100 dark:hover:bg-zinc-800`}`}>
                       {label}
@@ -1066,10 +1089,10 @@ function HonorsPage() {
                   ))}
                 </div>
                 <div className="flex flex-wrap items-end gap-3">
-                  <FilterSelect label="Category" value={category} onChange={setCategory} options={categories} allLabel="All categories" />
-                  <FilterSelect label="Year" value={year} onChange={setYear} options={years} allLabel="All years" />
-                  {showWinners && <FilterSelect label="Winner" value={winner} onChange={setWinner} options={winnerNames} allLabel="All winners" />}
-                  {hasFilters && <button type="button" onClick={() => { setCategory('all'); setYear('all'); setWinner('all'); }} className={`inline-flex items-center rounded-lg border border-zinc-300 px-4 py-2.5 text-sm font-semibold transition hover:border-lime-500 dark:border-zinc-700 ${T.body} ${FOCUS}`}>Clear filters</button>}
+                  <FilterSelect label={t('Category')} value={category} onChange={setCategory} options={categories} allLabel={t('All categories')} />
+                  <FilterSelect label={t('Year')} value={year} onChange={setYear} options={years} allLabel={t('All years')} />
+                  {showWinners && <FilterSelect label={t('Winner')} value={winner} onChange={setWinner} options={winnerNames} allLabel={t('All winners')} />}
+                  {hasFilters && <button type="button" onClick={() => { setCategory('all'); setYear('all'); setWinner('all'); }} className={`inline-flex items-center rounded-lg border border-zinc-300 px-4 py-2.5 text-sm font-semibold transition hover:border-lime-500 dark:border-zinc-700 ${T.body} ${FOCUS}`}>{t('Clear filters')}</button>}
                 </div>
               </div>
             </>
@@ -1083,13 +1106,13 @@ function HonorsPage() {
           <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-lime-400"><span className="h-0.5 w-8 bg-lime-400" aria-hidden="true" />As a club</p>
-                <h2 id="achievements-title" className="text-5xl font-extrabold uppercase leading-none sm:text-6xl" style={DISPLAY}>Club achievements</h2>
+                <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-lime-400"><span className="h-0.5 w-8 bg-lime-400" aria-hidden="true" />{t('As a club')}</p>
+                <h2 id="achievements-title" className="text-5xl font-extrabold uppercase leading-none sm:text-6xl" style={DISPLAY}>{t('Club achievements')}</h2>
               </div>
-              <span className="rounded-full bg-lime-400/15 px-3 py-1 text-sm font-semibold text-lime-300">{achievements.length} {achievements.length === 1 ? 'achievement' : 'achievements'}</span>
+              <span className="rounded-full bg-lime-400/15 px-3 py-1 text-sm font-semibold text-lime-300">{achievements.length} {achievements.length === 1 ? t('achievement') : t('achievements')}</span>
             </div>
             {achievements.length === 0 ? (
-              <HonorsEmpty dark Icon={Trophy} title={hasFilters ? 'No matching club achievements' : 'No club achievements published'} message={hasFilters ? 'Try clearing the filters.' : 'Club trophies and milestones will appear here once published.'} />
+              <HonorsEmpty dark Icon={Trophy} title={hasFilters ? t('No matching club achievements') : t('No club achievements published')} message={hasFilters ? t('Try clearing the filters.') : t('Club trophies and milestones will appear here once published.')} />
             ) : (
               <div className="space-y-6">
                 <FeaturedAchievement honor={featured} onOpenImage={setLightbox} />
@@ -1110,21 +1133,21 @@ function HonorsPage() {
           <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className={`mb-2 flex items-center gap-2 text-sm font-semibold ${T.accent}`}><span className="h-0.5 w-8 bg-lime-500" aria-hidden="true" />The people</p>
-                <h2 id="winners-title" className={`text-5xl font-extrabold uppercase leading-none sm:text-6xl ${T.heading}`} style={DISPLAY}>Award winners</h2>
+                <p className={`mb-2 flex items-center gap-2 text-sm font-semibold ${T.accent}`}><span className="h-0.5 w-8 bg-lime-500" aria-hidden="true" />{t('The people')}</p>
+                <h2 id="winners-title" className={`text-5xl font-extrabold uppercase leading-none sm:text-6xl ${T.heading}`} style={DISPLAY}>{t('Award winners')}</h2>
               </div>
-              <span className="rounded-full bg-lime-400/20 px-3 py-1 text-sm font-semibold text-lime-800 dark:text-lime-300">{winners.length} {winners.length === 1 ? 'winner' : 'winners'}</span>
+              <span className="rounded-full bg-lime-400/20 px-3 py-1 text-sm font-semibold text-lime-800 dark:text-lime-300">{winners.length} {winners.length === 1 ? t('winner') : t('winners')}</span>
             </div>
             {winners.length === 0 ? (
-              <HonorsEmpty Icon={Award} title={hasFilters ? 'No matching award winners' : 'No award winners published'} message={hasFilters ? 'Try clearing the filters.' : 'Individual and team awards will appear here once published.'} />
+              <HonorsEmpty Icon={Award} title={hasFilters ? t('No matching award winners') : t('No award winners published')} message={hasFilters ? t('Try clearing the filters.') : t('Individual and team awards will appear here once published.')} />
             ) : (
               <div className="space-y-12">
                 {Object.entries(winnersByYear).sort(([a], [b]) => (Number(b) || 0) - (Number(a) || 0)).map(([yr, list]) => (
                   <div key={yr}>
                     <div className="mb-5 flex items-center gap-4">
-                      <h3 className={`text-5xl font-extrabold italic leading-none ${T.accent}`} style={DISPLAY}>{yr}</h3>
+                      <h3 className={`text-5xl font-extrabold italic leading-none ${T.accent}`} style={DISPLAY}>{t(yr)}</h3>
                       <span className={`h-px flex-1 border-t ${T.border}`} aria-hidden="true" />
-                      <span className={`text-sm font-semibold ${T.muted}`}>{list.length} {list.length === 1 ? 'award' : 'awards'}</span>
+                      <span className={`text-sm font-semibold ${T.muted}`}>{list.length} {list.length === 1 ? t('award') : t('awards')}</span>
                     </div>
                     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                       {list.map((h) => <WinnerCard key={h.id} honor={h} onOpenImage={setLightbox} />)}
@@ -1138,9 +1161,9 @@ function HonorsPage() {
       )}
 
       {lightbox && (
-        <div role="dialog" aria-modal="true" aria-label="Image viewer" onClick={() => setLightbox('')} className="fixed inset-0 z-[60] flex items-center justify-center bg-zinc-950/90 p-4">
-          <button type="button" autoFocus onClick={() => setLightbox('')} aria-label="Close viewer" className={`absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white transition hover:bg-white/20 ${FOCUS}`}><X className="h-6 w-6" aria-hidden="true" /></button>
-          <img src={lightbox} alt="Enlarged honor" onError={handleMediaError} onClick={(e) => e.stopPropagation()} className="max-h-[90vh] max-w-full rounded-lg object-contain" />
+        <div role="dialog" aria-modal="true" aria-label={t('Image viewer')} onClick={() => setLightbox('')} className="fixed inset-0 z-[60] flex items-center justify-center bg-zinc-950/90 p-4">
+          <button type="button" autoFocus onClick={() => setLightbox('')} aria-label={t('Close viewer')} className={`absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white transition hover:bg-white/20 ${FOCUS}`}><X className="h-6 w-6" aria-hidden="true" /></button>
+          <img src={lightbox} alt={t('Enlarged honor')} onError={handleMediaError} onClick={(e) => e.stopPropagation()} className="max-h-[90vh] max-w-full rounded-lg object-contain" />
         </div>
       )}
     </>
@@ -1149,6 +1172,7 @@ function HonorsPage() {
 
 function Footer({ sponsors }) {
   const settings = useSiteStore((s) => s.clubSettings);
+  const { t } = useTranslation();
   const clubName = settings?.name || 'Gaashaan Football Club';
   const pick = (a, b) => a || settings?.socialLinks?.[b];
   const socials = [
@@ -1169,7 +1193,7 @@ function Footer({ sponsors }) {
             <b className="text-2xl font-bold uppercase leading-none text-white" style={DISPLAY}>{clubName}</b>
           </Link>
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-zinc-400">
-            {settings?.slogan || settings?.description || 'The official home of club news, squad profiles, fixtures and results.'}
+            {settings?.slogan || settings?.description || t('The official home of club news, squad profiles, fixtures and results.')}
           </p>
           {socials.length > 0 && (
             <ul className="mt-5 flex gap-2">
@@ -1184,33 +1208,33 @@ function Footer({ sponsors }) {
           )}
         </div>
 
-        <nav aria-label="Club links">
-          <h2 className={colHead}>The club</h2>
+        <nav aria-label={t('Club links')}>
+          <h2 className={colHead}>{t('The club')}</h2>
           <ul className="space-y-2.5">
-            <li><Link to="/club" className={linkCls}>Club history</Link></li>
-            <li><Link to="/about" className={linkCls}>About us</Link></li>
-            <li><Link to="/players" className={linkCls}>Squad</Link></li>
-            <li><Link to="/honors" className={linkCls}>Honors &amp; awards</Link></li>
-            <li><Link to="/contact" className={linkCls}>Contact</Link></li>
+            <li><Link to="/club" className={linkCls}>{t('Club history')}</Link></li>
+            <li><Link to="/about" className={linkCls}>{t('About us')}</Link></li>
+            <li><Link to="/players" className={linkCls}>{t('Squad')}</Link></li>
+            <li><Link to="/honors" className={linkCls}>{t('Honors & awards')}</Link></li>
+            <li><Link to="/contact" className={linkCls}>{t('Contact')}</Link></li>
           </ul>
         </nav>
 
-        <nav aria-label="Match links">
-          <h2 className={colHead}>Matches and news</h2>
+        <nav aria-label={t('Match links')}>
+          <h2 className={colHead}>{t('Matches and news')}</h2>
           <ul className="space-y-2.5">
-            <li><Link to="/fixtures" className={linkCls}>Fixtures</Link></li>
-            <li><Link to="/results" className={linkCls}>Results</Link></li>
-            <li><Link to="/news" className={linkCls}>News</Link></li>
+            <li><Link to="/fixtures" className={linkCls}>{t('Fixtures')}</Link></li>
+            <li><Link to="/results" className={linkCls}>{t('Results')}</Link></li>
+            <li><Link to="/news" className={linkCls}>{t('News')}</Link></li>
           </ul>
         </nav>
 
         <div>
-          <h2 className={colHead}>Get in touch</h2>
+          <h2 className={colHead}>{t('Get in touch')}</h2>
           <ul className="space-y-3 text-sm text-zinc-300">
             {settings?.address && <li className="flex gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-lime-400" aria-hidden="true" />{settings.address}</li>}
             {settings?.contactEmail && <li className="flex gap-2"><Mail className="mt-0.5 h-4 w-4 shrink-0 text-lime-400" aria-hidden="true" /><a className="break-all hover:text-lime-400" href={`mailto:${settings.contactEmail}`}>{settings.contactEmail}</a></li>}
             {settings?.contactPhone && <li className="flex gap-2"><Phone className="mt-0.5 h-4 w-4 shrink-0 text-lime-400" aria-hidden="true" /><a className="hover:text-lime-400" href={`tel:${settings.contactPhone}`}>{settings.contactPhone}</a></li>}
-            {!settings?.address && !settings?.contactEmail && !settings?.contactPhone && <li className="text-zinc-400">Contact details are on the <Link to="/contact" className="text-lime-400 underline">contact page</Link>.</li>}
+            {!settings?.address && !settings?.contactEmail && !settings?.contactPhone && <li className="text-zinc-400">{t('Contact details are on the')} <Link to="/contact" className="text-lime-400 underline">{t('contact page')}</Link>.</li>}
           </ul>
         </div>
       </div>
@@ -1218,7 +1242,7 @@ function Footer({ sponsors }) {
       {sponsors.length > 0 && (
         <div className="border-t border-zinc-800">
           <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-            <h2 className="mb-5 text-sm font-bold text-lime-400">Our sponsors</h2>
+            <h2 className="mb-5 text-sm font-bold text-lime-400">{t('Our sponsors')}</h2>
             <SponsorLogos sponsors={sponsors} tone="dark" />
           </div>
         </div>
@@ -1226,8 +1250,8 @@ function Footer({ sponsors }) {
 
       <div className="border-t border-zinc-800">
         <div className="mx-auto flex w-full max-w-7xl flex-col items-center justify-between gap-3 px-4 py-5 text-sm text-zinc-400 sm:flex-row sm:px-6 lg:px-8">
-          <span>© {new Date().getFullYear()} {clubName}. All rights reserved.</span>
-          <Link to="/admin/login" className="inline-flex items-center gap-1 rounded transition hover:text-lime-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400">Admin sign in <ArrowUpRight className="h-3.5 w-3.5" /></Link>
+          <span>© {new Date().getFullYear()} {clubName}. {t('All rights reserved.')}</span>
+          <Link to="/admin/dashboard" className="inline-flex items-center gap-1 rounded transition hover:text-lime-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400">{t('Admin sign in')} <ArrowUpRight className="h-3.5 w-3.5" /></Link>
         </div>
       </div>
     </footer>
@@ -1239,13 +1263,14 @@ function Footer({ sponsors }) {
    ===================================================================== */
 function PublicLayout({ theme, toggle }) {
   const { pathname } = useLocation();
+  const { t } = useTranslation();
   const { data } = useFetch('/sponsors');
   const sponsors = asList(data).filter((s) => s.active !== false);
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
 
   return (
     <div className={`flex min-h-screen flex-col ${T.page}`}>
-      <a href="#main" className="sr-only z-50 rounded-lg bg-lime-400 px-4 py-2 font-bold text-zinc-950 focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
+      <a href="#main" className="sr-only z-50 rounded-lg bg-lime-400 px-4 py-2 font-bold text-zinc-950 focus:not-sr-only focus:fixed focus:left-4 focus:top-4">{t('Skip to content')}</a>
       <Header theme={theme} toggle={toggle} />
       <main id="main" className="flex-1">
         <PageFade key={pathname}><Outlet context={{ sponsors }} /></PageFade>
@@ -1259,6 +1284,7 @@ function PublicLayout({ theme, toggle }) {
    HOME
    ===================================================================== */
 function Hero({ settings, fixture }) {
+  const { t } = useTranslation();
   const intro = settings?.description || settings?.slogan || 'Official news, squad profiles, fixtures and results from the club.';
   const hasImage = Boolean(settings?.heroImageUrl);
   const when = fixture ? [fmtDate(fixture.kickoff, { weekday: 'short', day: 'numeric', month: 'short' }), fmtTime(fixture.kickoff)].filter(Boolean).join(' · ') : '';
@@ -1276,18 +1302,18 @@ function Hero({ settings, fixture }) {
 
       <div className="mx-auto grid min-h-[78vh] w-full max-w-7xl items-center gap-10 px-4 pb-28 pt-16 sm:px-6 lg:grid-cols-[1.5fr_1fr] lg:px-8 lg:pt-24">
         <div>
-          <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-lime-400"><span className="h-0.5 w-8 bg-lime-400" aria-hidden="true" />{settings?.foundedYear ? `Established ${settings.foundedYear}` : 'Official club website'}</p>
+          <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-lime-400"><span className="h-0.5 w-8 bg-lime-400" aria-hidden="true" />{settings?.foundedYear ? `${t('Established')} ${settings.foundedYear}` : t('Official club website')}</p>
           <h1 className="text-6xl font-extrabold italic uppercase leading-[0.88] tracking-tight sm:text-8xl lg:text-9xl" style={DISPLAY}>{settings?.name || 'Gaashaan Football Club'}</h1>
           <p className="mt-5 max-w-xl text-lg text-zinc-100">{intro}</p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/club" className={T.btnPrimary}>Explore the club <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-            <Link to="/fixtures" className={T.btnOnDark}>Latest matches</Link>
+            <Link to="/club" className={T.btnPrimary}>{t('Explore the club')} <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+            <Link to="/fixtures" className={T.btnOnDark}>{t('Latest matches')}</Link>
           </div>
           {fixture && (
             <a href="#match-day" className={`mt-8 inline-flex max-w-full items-center gap-3 rounded-xl border border-white/25 bg-zinc-950/60 px-4 py-3 text-left transition hover:border-lime-400 ${FOCUS}`}>
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-lime-400 text-zinc-950"><CalendarDays className="h-4 w-4" aria-hidden="true" /></span>
               <span className="min-w-0">
-                <span className="block text-xs font-semibold text-lime-300">Next match{when ? ` · ${when}` : ''}</span>
+                <span className="block text-xs font-semibold text-lime-300">{t('Next match')}{when ? ` · ${when}` : ''}</span>
                 <span className="block truncate text-base font-bold text-white">{fixture.homeTeam} vs {fixture.awayTeam}</span>
               </span>
               <ChevronDown className="h-4 w-4 shrink-0 text-lime-300" aria-hidden="true" />
@@ -1364,6 +1390,7 @@ function matchClock(f, nowMs) {
 }
 
 function MatchCenter({ fixture, loading }) {
+  const { t } = useTranslation();
   const fixtureId = fixture?.id;
   // Every hook runs before any early return (rules of hooks).
   const { lineups } = useLineups(fixtureId);
@@ -1373,12 +1400,12 @@ function MatchCenter({ fixture, loading }) {
   const now = useNow(ticking);
 
   if (loading) {
-    return <SectionShell dark id="match-day" eyebrow="Next match" title="Match day"><Skeleton className="h-72 w-full !bg-zinc-800" /></SectionShell>;
+    return <SectionShell dark id="match-day" eyebrow={t('Next match')} title={t('Match day')}><Skeleton className="h-72 w-full !bg-zinc-800" /></SectionShell>;
   }
   if (!fixture) {
     return (
-      <SectionShell dark id="match-day" eyebrow="Next match" title="Match day" link={{ to: '/fixtures', label: 'All fixtures' }}>
-        <EmptyMessage title="No upcoming fixture published" message="The next match will appear here once the club confirms a fixture." />
+      <SectionShell dark id="match-day" eyebrow={t('Next match')} title={t('Match day')} link={{ to: '/fixtures', label: t('All fixtures') }}>
+        <EmptyMessage title={t('No upcoming fixture published')} message={t('The next match will appear here once the club confirms a fixture.')} />
       </SectionShell>
     );
   }
@@ -1388,19 +1415,19 @@ function MatchCenter({ fixture, loading }) {
   const isDone = fixture.status === 'completed' || clock.period === 'FT';
   const hasScore = fixture.homeScore != null && fixture.awayScore != null;
   const tz = fixture.timezone || CLUB_TZ;
-  const dateLabel = fmtDateTZ(fixture.kickoff, tz, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) || 'Date to be confirmed';
-  const timeLabel = fmtTimeTZ(fixture.kickoff, tz) || 'Time to be confirmed';
+  const dateLabel = fmtDateTZ(fixture.kickoff, tz, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) || t('Date to be confirmed');
+  const timeLabel = fmtTimeTZ(fixture.kickoff, tz) || t('Time to be confirmed');
   const endLabel = fixture.endsAt ? fmtTimeTZ(fixture.endsAt, tz) : '';
-  const status = fixture.status ? fixture.status.charAt(0).toUpperCase() + fixture.status.slice(1) : 'Upcoming';
-  const pill = isDone ? 'Full time'
-    : isLive ? `${clock.label} · ${clock.period} ${clock.clock}`
-      : clock.label === 'Kickoff in' ? `Kickoff in ${clock.clock}` : status;
+  const status = fixture.status ? fixture.status.charAt(0).toUpperCase() + fixture.status.slice(1) : t('Upcoming');
+  const pill = isDone ? t('Full time')
+    : isLive ? `${t(clock.label)} · ${t(clock.period)} ${clock.clock}`
+      : clock.label === 'Kickoff in' ? `${t('Kickoff in')} ${clock.clock}` : status;
 
   return (
-    <SectionShell dark id="match-day" eyebrow="Next match" title="Match day" link={{ to: '/fixtures', label: 'All fixtures' }}>
+    <SectionShell dark id="match-day" eyebrow={t('Next match')} title={t('Match day')} link={{ to: '/fixtures', label: t('All fixtures') }}>
       <article className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 px-5 py-3 sm:px-8">
-          <span className="text-sm font-semibold text-zinc-200">{fixture.competition || 'Friendly'}</span>
+          <span className="text-sm font-semibold text-zinc-200">{fixture.competition || t('Friendly')}</span>
           <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold tabular-nums ${isLive ? 'bg-red-500/15 text-red-300' : 'bg-lime-400/15 text-lime-300'}`}>
             <span className={`h-2 w-2 rounded-full ${isLive ? 'animate-pulse bg-red-400 motion-reduce:animate-none' : 'bg-lime-400'}`} aria-hidden="true" />{pill}
           </span>
@@ -1421,7 +1448,7 @@ function MatchCenter({ fixture, loading }) {
 
         <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 border-t border-zinc-800 px-5 py-4 text-sm text-zinc-100 sm:px-8">
           <span className="inline-flex items-center gap-2"><CalendarDays className="h-4 w-4 text-lime-400" aria-hidden="true" />{dateLabel}</span>
-          <span className="inline-flex items-center gap-2"><Clock className="h-4 w-4 text-lime-400" aria-hidden="true" />Kickoff {timeLabel}{endLabel ? ` · End ${endLabel}` : ''}</span>
+          <span className="inline-flex items-center gap-2"><Clock className="h-4 w-4 text-lime-400" aria-hidden="true" />{t('Kickoff')} {timeLabel}{endLabel ? ` · ${t('End')} ${endLabel}` : ''}</span>
           {fixture.venue && <span className="inline-flex items-center gap-2"><MapPin className="h-4 w-4 text-lime-400" aria-hidden="true" />{fixture.venue}</span>}
         </div>
 
@@ -1434,7 +1461,7 @@ function MatchCenter({ fixture, loading }) {
               onClick={() => setShowLineup((v) => !v)}
               className={`flex w-full items-center justify-center gap-2 border-t border-zinc-800 py-3.5 text-sm font-bold text-lime-300 transition hover:bg-zinc-900 ${FOCUS}`}
             >
-              {showLineup ? 'Hide lineups' : 'Show lineups'}
+              {showLineup ? t('Hide lineups') : t('Show lineups')}
               <ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${showLineup ? 'rotate-180' : ''}`} aria-hidden="true" />
             </button>
             {showLineup && (
@@ -1445,7 +1472,7 @@ function MatchCenter({ fixture, loading }) {
                   return (
                     <div key={side} className="bg-zinc-950">
                       <p className="border-b border-zinc-800 px-4 py-2 text-center text-sm font-bold text-zinc-300">{team}</p>
-                      {found ? <LineupPanel lineup={found.lineup} onDark /> : <p className="py-6 text-center text-sm font-semibold text-zinc-500">Not announced</p>}
+                      {found ? <LineupPanel lineup={found.lineup} onDark /> : <p className="py-6 text-center text-sm font-semibold text-zinc-500">{t('Not announced')}</p>}
                     </div>
                   );
                 })}
@@ -1453,7 +1480,7 @@ function MatchCenter({ fixture, loading }) {
             )}
           </>
         ) : (
-          <p className="border-t border-zinc-800 py-4 text-center text-sm font-semibold text-zinc-400">Starting lineups will be announced soon.</p>
+          <p className="border-t border-zinc-800 py-4 text-center text-sm font-semibold text-zinc-400">{t('Starting lineups will be announced soon.')}</p>
         )}
       </article>
     </SectionShell>
@@ -1462,6 +1489,7 @@ function MatchCenter({ fixture, loading }) {
 
 function Home() {
   const { sponsors } = useOutletContext();
+  const { t } = useTranslation();
   const settings = useSiteStore((s) => s.clubSettings);
   const fixturesQ = useFetch('/fixtures?status=upcoming');
   const resultsQ = useFetch('/fixtures?status=completed');
@@ -1483,34 +1511,34 @@ function Home() {
     <>
       <Hero settings={settings} fixture={nextFixture} />
       {liveItems.length > 0 && (
-        <SectionShell eyebrow="Live now" title="Live matches">
+        <SectionShell eyebrow={t('Live now')} title={t('Live matches')}>
           <div className="grid gap-4 lg:grid-cols-2">{liveItems.map((f) => <LiveCard key={f.id} item={f} />)}</div>
         </SectionShell>
       )}
       <MatchCenter fixture={nextFixture} loading={fixturesQ.loading} />
 
-      <SectionShell eyebrow="Final scores" title="Latest results" link={{ to: '/results', label: 'View all results' }}>
+      <SectionShell eyebrow={t('Final scores')} title={t('Latest results')} link={{ to: '/results', label: t('View all results') }}>
         {resultsQ.loading ? <ListSkeletons count={2} /> : results.length ? (
           <div className="grid gap-4 lg:grid-cols-2">{results.map((r) => <ResultCard key={r.id} item={r} />)}</div>
-        ) : <EmptyMessage Icon={Trophy} title="No results published yet" message="Final scores will appear here after the club publishes them." />}
+        ) : <EmptyMessage Icon={Trophy} title={t('No results published yet')} message={t('Final scores will appear here after the club publishes them.')} />}
       </SectionShell>
 
-      <SectionShell alt eyebrow="The squad" title="Meet the players" link={{ to: '/players', label: 'View full squad' }}>
+      <SectionShell alt eyebrow={t('The squad')} title={t('Meet the players')} link={{ to: '/players', label: t('View full squad') }}>
         {playersQ.loading ? <CardSkeletons count={4} tall /> : players.length ? (
           <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">{players.map((p) => <PlayerCard key={p.id || p.slug} player={p} />)}</div>
-        ) : <EmptyMessage Icon={Users} title="Player profiles coming soon" message="The squad will appear here once player profiles are published." />}
+        ) : <EmptyMessage Icon={Users} title={t('Player profiles coming soon')} message={t('The squad will appear here once player profiles are published.')} />}
       </SectionShell>
 
-      <SectionShell eyebrow="From the club" title="Latest news" link={{ to: '/news', label: 'All news' }}>
+      <SectionShell eyebrow={t('From the club')} title={t('Latest news')} link={{ to: '/news', label: t('All news') }}>
         {newsQ.loading ? <CardSkeletons count={3} /> : news.length ? (
           <div className="grid gap-5 lg:grid-cols-2">
             <NewsCard item={news[0]} variant="featured" />
             <div className="flex flex-col gap-5">{news.slice(1).map((n) => <NewsCard key={n.id || n.slug} item={n} variant="compact" />)}</div>
           </div>
-        ) : <EmptyMessage Icon={Newspaper} title="No published news yet" message="Club announcements will appear here once published." />}
+        ) : <EmptyMessage Icon={Newspaper} title={t('No published news yet')} message={t('Club announcements will appear here once published.')} />}
       </SectionShell>
 
-      <SectionShell alt eyebrow="About the club" title={historyItem?.title || settings?.name || 'Gaashaan Football Club'} link={{ to: '/club', label: 'Read the full story' }}>
+      <SectionShell alt eyebrow={t('About the club')} title={historyItem?.title || settings?.name || 'Gaashaan Football Club'} link={{ to: '/club', label: t('Read the full story') }}>
         <div className="grid items-center gap-8 lg:grid-cols-2">
           <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-zinc-200 dark:bg-zinc-800">
             {historyItem?.imageUrl ? (
@@ -1521,15 +1549,15 @@ function Home() {
           </div>
           <div>
             {aboutText ? <p className={`line-clamp-6 text-lg leading-relaxed ${T.body}`}>{aboutText}</p>
-              : <p className={`text-lg ${T.muted}`}>The club story will be published here soon.</p>}
+              : <p className={`text-lg ${T.muted}`}>{t('The club story will be published here soon.')}</p>}
             <div className="mt-8"><ClubFacts settings={settings} /></div>
-            <Link to="/about" className={`${T.btnOutline} mt-8`}>About the club</Link>
+            <Link to="/about" className={`${T.btnOutline} mt-8`}>{t('About the club')}</Link>
           </div>
         </div>
       </SectionShell>
 
       {sponsors.length > 0 && (
-        <SectionShell eyebrow="Our partners" title="Sponsors"><SponsorLogos sponsors={sponsors} /></SectionShell>
+        <SectionShell eyebrow={t('Our partners')} title={t('Sponsors')}><SponsorLogos sponsors={sponsors} /></SectionShell>
       )}
     </>
   );
@@ -1539,12 +1567,13 @@ function Home() {
    NOT FOUND / STATIC PAGES
    ===================================================================== */
 function NotFound({ title = 'Page not found', message = 'The page you are looking for does not exist or has not been published.' }) {
+  const { t } = useTranslation();
   return (
     <>
-      <PageHeader title={title} crumbs={[{ label: 'Home', to: '/' }, { label: title }]} />
+      <PageHeader title={t(title)} crumbs={[{ label: t('Home'), to: '/' }, { label: t(title) }]} />
       <PageSection width="max-w-3xl">
-        <EmptyMessage title={title} message={message} />
-        <Link to="/" className={`${T.btnPrimary} mt-8`}>Back to home</Link>
+        <EmptyMessage title={t(title)} message={t(message)} />
+        <Link to="/" className={`${T.btnPrimary} mt-8`}>{t('Back to home')}</Link>
       </PageSection>
     </>
   );
@@ -1552,9 +1581,10 @@ function NotFound({ title = 'Page not found', message = 'The page you are lookin
 
 function AboutPage() {
   const settings = useSiteStore((s) => s.clubSettings);
+  const { t } = useTranslation();
   return (
     <>
-      <PageHeader title="About us" description={settings?.slogan} crumbs={[{ label: 'Home', to: '/' }, { label: 'Club', to: '/club' }, { label: 'About us' }]} />
+      <PageHeader title={t('About us')} description={settings?.slogan} crumbs={[{ label: t('Home'), to: '/' }, { label: t('Club'), to: '/club' }, { label: t('About us') }]} />
       <PageSection width="max-w-4xl">
         {settings?.aboutPublished ? (
           settings.aboutBody?.trim() ? (
@@ -1562,11 +1592,11 @@ function AboutPage() {
               <div className={`whitespace-pre-wrap text-lg leading-8 ${T.body}`}>{settings.aboutBody.trim()}</div>
               <div className="flex justify-center md:justify-end"><Crest size="lg" /></div>
             </div>
-          ) : <EmptyMessage title="About page is published" message="Official About content has not been added yet." />
-        ) : <EmptyMessage title="About page not published" message="This page is unavailable until an administrator publishes it." />}
+          ) : <EmptyMessage title={t('About page is published')} message={t('Official About content has not been added yet.')} />
+        ) : <EmptyMessage title={t('About page not published')} message={t('This page is unavailable until an administrator publishes it.')} />}
         <div className="mt-10 flex flex-wrap gap-3">
-          <Link to="/club" className={T.btnPrimary}>Club history <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-          <Link to="/contact" className={T.btnOutline}>Contact the club</Link>
+          <Link to="/club" className={T.btnPrimary}>{t('Club history')} <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+          <Link to="/contact" className={T.btnOutline}>{t('Contact the club')}</Link>
         </div>
       </PageSection>
     </>
@@ -1575,14 +1605,15 @@ function AboutPage() {
 
 function ContactPage() {
   const settings = useSiteStore((s) => s.clubSettings);
+  const { t } = useTranslation();
   const channels = [
-    settings?.contactEmail && { Icon: Mail, label: 'Email', value: settings.contactEmail, href: `mailto:${settings.contactEmail}` },
-    settings?.contactPhone && { Icon: Phone, label: 'Phone', value: settings.contactPhone, href: `tel:${settings.contactPhone}` },
-    settings?.address && { Icon: MapPin, label: 'Address', value: settings.address },
+    settings?.contactEmail && { Icon: Mail, label: t('Email'), value: settings.contactEmail, href: `mailto:${settings.contactEmail}` },
+    settings?.contactPhone && { Icon: Phone, label: t('Phone'), value: settings.contactPhone, href: `tel:${settings.contactPhone}` },
+    settings?.address && { Icon: MapPin, label: t('Address'), value: settings.address },
   ].filter(Boolean);
   return (
     <>
-      <PageHeader title="Contact" description={settings?.contactPublished ? settings?.contactIntro?.trim() : undefined} crumbs={[{ label: 'Home', to: '/' }, { label: 'Contact' }]} />
+      <PageHeader title={t('Contact')} description={settings?.contactPublished ? settings?.contactIntro?.trim() : undefined} crumbs={[{ label: t('Home'), to: '/' }, { label: t('Contact') }]} />
       <PageSection width="max-w-4xl">
         {settings?.contactPublished ? (
           channels.length > 0 ? (
@@ -1595,8 +1626,8 @@ function ContactPage() {
                 </div>
               ))}
             </div>
-          ) : <EmptyMessage title="Contact channels not configured" message="No official contact details have been published yet." />
-        ) : <EmptyMessage title="Contact page not published" message="This page is unavailable until an administrator publishes it." />}
+          ) : <EmptyMessage title={t('Contact channels not configured')} message={t('No official contact details have been published yet.')} />
+        ) : <EmptyMessage title={t('Contact page not published')} message={t('This page is unavailable until an administrator publishes it.')} />}
       </PageSection>
     </>
   );
@@ -1607,6 +1638,7 @@ function ContactPage() {
    ===================================================================== */
 function NewsPage() {
   const { data, loading } = useFetch('/news');
+  const { t } = useTranslation();
   const [category, setCategory] = useState('all');
   const items = asList(data);
   const categories = [...new Set(items.map((i) => i.category).filter(Boolean))];
@@ -1615,19 +1647,19 @@ function NewsPage() {
 
   return (
     <>
-      <PageHeader title="News" description="Official stories and announcements from the club." crumbs={[{ label: 'Home', to: '/' }, { label: 'News' }]} />
+      <PageHeader title={t('News')} description={t('Official stories and announcements from the club.')} crumbs={[{ label: t('Home'), to: '/' }, { label: t('News') }]} />
       <PageSection>
         {categories.length > 0 && (
-          <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label="Filter by category">
+          <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label={t('Filter by category')}>
             {['all', ...categories].map((c) => (
               <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(c)} className={`rounded-full border px-4 py-1.5 text-sm font-semibold transition ${FOCUS} ${category === c ? 'border-lime-400 bg-lime-400 text-zinc-950' : `${T.borderStrong} ${T.body} hover:border-lime-500`}`}>
-                {c === 'all' ? 'All stories' : c}
+                {c === 'all' ? t('All stories') : c}
               </button>
             ))}
           </div>
         )}
         {loading ? <CardSkeletons count={6} /> : !filtered.length ? (
-          <EmptyMessage Icon={Newspaper} title="No published news yet" message="Verified club news will appear after publication." />
+          <EmptyMessage Icon={Newspaper} title={t('No published news yet')} message={t('Verified club news will appear after publication.')} />
         ) : (
           <div className="space-y-6">
             <NewsCard item={first} variant="featured" />
@@ -1641,6 +1673,7 @@ function NewsPage() {
 
 function PlayersPage() {
   const { data, loading } = useFetch('/players');
+  const { t } = useTranslation();
   const [filter, setFilter] = useState('all');
   const players = asList(data).filter((p) => p.active !== false && p.status !== 'inactive');
   const sorted = [...players].sort((a, b) => positionRank(a) - positionRank(b) || (a.number ?? 99) - (b.number ?? 99));
@@ -1649,16 +1682,16 @@ function PlayersPage() {
 
   return (
     <>
-      <PageHeader title="First team squad" description="Meet the players representing the club." crumbs={[{ label: 'Home', to: '/' }, { label: 'Squad' }]} />
+      <PageHeader title={t('First team squad')} description={t('Meet the players representing the club.')} crumbs={[{ label: t('Home'), to: '/' }, { label: t('Squad') }]} />
       <PageSection>
         {loading ? <CardSkeletons count={8} tall /> : !players.length ? (
-          <EmptyMessage Icon={Users} title="No published players yet" message="Player profiles will appear here when published by the club." />
+          <EmptyMessage Icon={Users} title={t('No published players yet')} message={t('Player profiles will appear here when published by the club.')} />
         ) : (
           <>
-            <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label="Filter by position">
+            <div className="mb-8 flex flex-wrap gap-2" role="group" aria-label={t('Filter by position')}>
               {['all', ...positions].map((p) => (
                 <button key={p} type="button" aria-pressed={filter === p} onClick={() => setFilter(p)} className={`rounded-full border px-4 py-1.5 text-sm font-semibold transition ${FOCUS} ${filter === p ? 'border-lime-400 bg-lime-400 text-zinc-950' : `${T.borderStrong} ${T.body} hover:border-lime-500`}`}>
-                  {p === 'all' ? 'All players' : p}
+                  {p === 'all' ? t('All players') : p}
                 </button>
               ))}
             </div>
@@ -1683,6 +1716,7 @@ function PlayersPage() {
 }
 
 function FixtureRow({ item }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const { lineups } = useLineups(item.id);
   const d = item.kickoff ? new Date(item.kickoff) : null;
@@ -1704,7 +1738,7 @@ function FixtureRow({ item }) {
           ) : <span className="text-sm font-bold">TBC</span>}
         </div>
         <div>
-          <p className={`mb-2 text-sm font-semibold ${T.accent}`}>{item.competition || 'Upcoming fixture'}</p>
+          <p className={`mb-2 text-sm font-semibold ${T.accent}`}>{item.competition || t('Upcoming fixture')}</p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Team name={item.homeTeam} crest={item.homeCrestUrl} size="sm" inline />
             <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${T.borderStrong} ${T.muted}`}>VS</span>
@@ -1713,14 +1747,14 @@ function FixtureRow({ item }) {
         </div>
         <div className={`space-y-1 text-sm ${T.muted} sm:text-right`}>
           {valid && <p className="inline-flex items-center gap-1.5 sm:justify-end"><Clock className="h-4 w-4" aria-hidden="true" />{fmtTimeTZ(item.kickoff, tz)}{endLabel ? ` – ${endLabel}` : ''}</p>}
-          {countdown && <p className="inline-flex items-center gap-1.5 font-semibold text-lime-700 sm:justify-end dark:text-lime-300">Kickoff in {countdown}</p>}
+          {countdown && <p className="inline-flex items-center gap-1.5 font-semibold text-lime-700 sm:justify-end dark:text-lime-300">{t('Kickoff in')} {countdown}</p>}
           {item.venue && <p className="flex items-center gap-1.5 sm:justify-end"><MapPin className="h-4 w-4" aria-hidden="true" />{item.venue}</p>}
         </div>
       </div>
       {lineups.length > 0 && (
         <>
           <button type="button" aria-expanded={open} aria-controls={`lineup-${item.id}`} onClick={() => setOpen((v) => !v)} className={`flex w-full items-center justify-center gap-2 border-t py-2.5 text-sm font-bold ${T.border} ${T.accent} hover:bg-zinc-50 dark:hover:bg-zinc-800 ${FOCUS}`}>
-            {open ? 'Hide lineup' : 'Show lineup'}<ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+            {open ? t('Hide lineup') : t('Show lineup')}<ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
           </button>
           {open && <LineupBoard fixture={item} lineups={lineups} id={`lineup-${item.id}`} />}
         </>
@@ -1731,13 +1765,14 @@ function FixtureRow({ item }) {
 
 function FixturesPage() {
   const { data, loading } = useFetch('/fixtures?status=upcoming');
+  const { t } = useTranslation();
   const groups = groupByMonth(sortByKickoff(asList(data), 'asc'));
   return (
     <>
-      <PageHeader title="Fixtures" description="Upcoming matches, kickoff times and venues." crumbs={[{ label: 'Home', to: '/' }, { label: 'Matches' }, { label: 'Fixtures' }]} />
+      <PageHeader title={t('Fixtures')} description={t('Upcoming matches, kickoff times and venues.')} crumbs={[{ label: t('Home'), to: '/' }, { label: t('Matches') }, { label: t('Fixtures') }]} />
       <PageSection width="max-w-5xl">
         {loading ? <ListSkeletons count={4} /> : !Object.keys(groups).length ? (
-          <EmptyMessage title="No fixtures published yet" message="Official fixtures will appear here when confirmed." />
+          <EmptyMessage title={t('No fixtures published yet')} message={t('Official fixtures will appear here when confirmed.')} />
         ) : (
           <div className="space-y-10">
             {Object.entries(groups).map(([month, list]) => (
@@ -1755,6 +1790,7 @@ function FixturesPage() {
 
 function ResultsPage() {
   const { data, loading } = useFetch('/fixtures?status=completed');
+  const { t } = useTranslation();
   const [season, setSeason] = useState('all');
   const items = asList(data);
   const seasons = [...new Set(items.map((i) => (i.kickoff ? new Date(i.kickoff).getFullYear() : null)).filter(Boolean))].sort((a, b) => b - a);
@@ -1763,19 +1799,19 @@ function ResultsPage() {
 
   return (
     <>
-      <PageHeader title="Results" description="Final scores from every completed match." crumbs={[{ label: 'Home', to: '/' }, { label: 'Matches' }, { label: 'Results' }]} />
+      <PageHeader title={t('Results')} description={t('Final scores from every completed match.')} crumbs={[{ label: t('Home'), to: '/' }, { label: t('Matches') }, { label: t('Results') }]} />
       <PageSection width="max-w-5xl">
         {seasons.length > 0 && (
           <div className="mb-8 flex items-center gap-3">
-            <label htmlFor="season" className={`text-sm font-semibold ${T.body}`}>Season</label>
+            <label htmlFor="season" className={`text-sm font-semibold ${T.body}`}>{t('Season')}</label>
             <select id="season" value={season} onChange={(e) => setSeason(e.target.value)} className={`${T.input} !w-auto`}>
-              <option value="all">All seasons</option>
+              <option value="all">{t('All seasons')}</option>
               {seasons.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
         )}
         {loading ? <ListSkeletons count={4} /> : !Object.keys(groups).length ? (
-          <EmptyMessage Icon={Trophy} title="No results published yet" message="Verified match results will appear here after publication." />
+          <EmptyMessage Icon={Trophy} title={t('No results published yet')} message={t('Verified match results will appear here after publication.')} />
         ) : (
           <div className="space-y-10">
             {Object.entries(groups).map(([month, list]) => (
@@ -1783,7 +1819,7 @@ function ResultsPage() {
                 <div className="mb-4 flex items-center gap-4">
                   <h2 className={`text-2xl font-bold uppercase ${T.heading}`} style={DISPLAY}>{month}</h2>
                   <span className={`h-px flex-1 border-t ${T.border}`} aria-hidden="true" />
-                  <span className="rounded-full bg-lime-400/20 px-2.5 py-0.5 text-sm font-semibold text-lime-800 dark:text-lime-300">{list.length} {list.length === 1 ? 'match' : 'matches'}</span>
+                  <span className="rounded-full bg-lime-400/20 px-2.5 py-0.5 text-sm font-semibold text-lime-800 dark:text-lime-300">{list.length} {list.length === 1 ? t('match') : t('matches')}</span>
                 </div>
                 <div className="space-y-3">{list.map((r) => <ResultCard key={r.id} item={r} />)}</div>
               </section>
@@ -1800,10 +1836,11 @@ function ResultsPage() {
    ===================================================================== */
 function ClubHistory() {
   const { data, loading } = useFetch('/history');
+  const { t } = useTranslation();
   const items = asList(data);
   return (
     <>
-      <PageHeader title="Club history" description="The people, moments and milestones that shaped the club." crumbs={[{ label: 'Home', to: '/' }, { label: 'Club', to: '/club' }, { label: 'History' }]} />
+      <PageHeader title={t('Club history')} description={t('The people, moments and milestones that shaped the club.')} crumbs={[{ label: t('Home'), to: '/' }, { label: t('Club'), to: '/club' }, { label: t('History') }]} />
       <PageSection width="max-w-6xl">
         {loading ? <ListSkeletons count={2} /> : items.length ? (
           <ol className="space-y-8">
@@ -1822,7 +1859,7 @@ function ClubHistory() {
               </li>
             ))}
           </ol>
-        ) : <EmptyMessage Icon={History} title="Club history is being prepared" message="Approved history and archival photographs will be published here by the club." />}
+        ) : <EmptyMessage Icon={History} title={t('Club history is being prepared')} message={t('Approved history and archival photographs will be published here by the club.')} />}
       </PageSection>
     </>
   );
@@ -1833,25 +1870,26 @@ function ClubHistory() {
    ===================================================================== */
 function PublicDetail({ kind }) {
   const { slug } = useParams();
+  const { t } = useTranslation();
   const { data: item, loading } = useFetch(`/${kind}/${encodeURIComponent(slug)}`);
   const isPlayer = kind === 'players';
-  const section = isPlayer ? { label: 'Squad', to: '/players' } : { label: 'News', to: '/news' };
+  const section = isPlayer ? { label: t('Squad'), to: '/players' } : { label: t('News'), to: '/news' };
 
   if (loading) {
     return (
       <>
-        <PageHeader title="Loading" crumbs={[{ label: 'Home', to: '/' }, section]} />
+        <PageHeader title={t('Loading')} crumbs={[{ label: t('Home'), to: '/' }, section]} />
         <PageSection width="max-w-4xl"><ListSkeletons count={3} /></PageSection>
       </>
     );
   }
-  if (!item || Array.isArray(item)) return <NotFound title="Content not available" message="This page has not been published by the club." />;
+  if (!item || Array.isArray(item)) return <NotFound title={t('Content not available')} message={t('This page has not been published by the club.')} />;
 
   const title = item.headline || item.name;
   const image = item.imageUrl || item.photoUrl;
   const facts = [
-    ['Position', item.position], ['Nationality', item.nationality], ['Height', item.height],
-    ['Weight', item.weight], ['Preferred foot', item.preferredFoot], ['Age', item.age],
+    [t('Position'), item.position], [t('Nationality'), item.nationality], [t('Height'), item.height],
+    [t('Weight'), item.weight], [t('Preferred foot'), item.preferredFoot], [t('Age'), item.age],
   ].filter(([, v]) => v);
 
   if (isPlayer) {
@@ -1879,8 +1917,8 @@ function PublicDetail({ kind }) {
                 </dl>
               )}
               {(item.biography || item.content) ? <div className={`whitespace-pre-line text-lg leading-8 ${T.body}`}>{item.biography || item.content}</div>
-                : <EmptyMessage Icon={Users} title="Biography coming soon" message="The club has not published a biography for this player yet." />}
-              <Link to="/players" className={`${T.btnOutline} mt-10`}>Back to squad</Link>
+                : <EmptyMessage Icon={Users} title={t('Biography coming soon')} message={t('The club has not published a biography for this player yet.')} />}
+              <Link to="/players" className={`${T.btnOutline} mt-10`}>{t('Back to squad')}</Link>
             </div>
           </div>
         </PageSection>
@@ -1894,13 +1932,13 @@ function PublicDetail({ kind }) {
       <PageSection width="max-w-3xl">
         <article>
           <div className="mb-6 flex flex-wrap items-center gap-3 text-sm">
-            <span className="rounded-full bg-lime-400/20 px-3 py-1 font-semibold text-lime-800 dark:text-lime-300">{item.category || 'Club news'}</span>
+            <span className="rounded-full bg-lime-400/20 px-3 py-1 font-semibold text-lime-800 dark:text-lime-300">{item.category || t('Club news')}</span>
             {item.publishedAt && <span className={`inline-flex items-center gap-1.5 ${T.muted}`}><Clock className="h-4 w-4" aria-hidden="true" />{fmtDate(item.publishedAt, { day: 'numeric', month: 'long', year: 'numeric' })}</span>}
           </div>
           {image && <div className="mb-8 aspect-[16/9] overflow-hidden rounded-2xl bg-zinc-200 dark:bg-zinc-800"><img src={resolveMediaURL(image)} alt={title} onError={handleMediaError} className="h-full w-full object-cover" /></div>}
           {item.summary && <p className={`mb-6 text-xl font-medium leading-relaxed ${T.heading}`}>{item.summary}</p>}
           <div className={`whitespace-pre-line text-lg leading-8 ${T.body}`}>{item.content || ''}</div>
-          <Link to="/news" className={`${T.btnOutline} mt-10`}>Back to news</Link>
+          <Link to="/news" className={`${T.btnOutline} mt-10`}>{t('Back to news')}</Link>
         </article>
       </PageSection>
     </>
@@ -1913,8 +1951,16 @@ function PublicDetail({ kind }) {
 function AdminLogin({ theme, toggle }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const { setToken } = useSiteStore();
+  const { token, setToken } = useSiteStore();
+  const { t } = useTranslation();
   const navigate = useNavigate();
+
+  // An already-authenticated admin should go straight to the dashboard instead
+  // of being shown the login form again (this is what made a valid session look
+  // like it had been signed out when returning from the public site).
+  useEffect(() => {
+    if (token) navigate('/admin/dashboard', { replace: true });
+  }, [token, navigate]);
 
   async function signIn(event) {
     event.preventDefault();
@@ -1925,7 +1971,7 @@ function AdminLogin({ theme, toggle }) {
       setAuthToken(data.token); setToken(data.token);
       navigate('/admin/dashboard');
     } catch (error) {
-      setMessage(error.response?.data?.error || 'Could not connect to the club API. Please try again.');
+      setMessage(error.response?.data?.error || t('Could not connect to the club API. Please try again.'));
     } finally { setBusy(false); }
   }
 
@@ -1934,37 +1980,40 @@ function AdminLogin({ theme, toggle }) {
       <div className={`w-full max-w-md overflow-hidden rounded-2xl border bg-white shadow-md dark:bg-zinc-900 ${T.border}`}>
         <div className="h-1.5 bg-lime-400" />
         <div className="p-8">
-          <div className="mb-8 flex items-center justify-between">
+          <div className="mb-8 flex items-center justify-between gap-2">
             <Link to="/" className={`flex items-center gap-3 rounded-lg ${FOCUS}`}>
               <Crest size="sm" />
               <span className="flex flex-col leading-none">
                 <b className={`text-xl font-bold uppercase ${T.heading}`} style={DISPLAY}>Gaashaan</b>
-                <span className={`text-xs ${T.muted}`}>Club admin</span>
+                <span className={`text-xs ${T.muted}`}>{t('Club admin')}</span>
               </span>
             </Link>
-            <ThemeToggle theme={theme} toggle={toggle} />
+            <div className="flex items-center gap-2">
+              <LanguageSwitcher />
+              <ThemeToggle theme={theme} toggle={toggle} />
+            </div>
           </div>
 
-          <h1 className={`text-4xl font-bold uppercase leading-none ${T.heading}`} style={DISPLAY}>Admin sign in</h1>
-          <p className={`mt-2 text-sm ${T.muted}`}>Use your club administrator account to manage the website.</p>
+          <h1 className={`text-4xl font-bold uppercase leading-none ${T.heading}`} style={DISPLAY}>{t('Admin sign in')}</h1>
+          <p className={`mt-2 text-sm ${T.muted}`}>{t('Use your club administrator account to manage the website.')}</p>
 
           <form onSubmit={signIn} className="mt-6 space-y-4">
             <div>
-              <label htmlFor="email" className={`mb-1.5 block text-sm font-semibold ${T.body}`}>Email</label>
+              <label htmlFor="email" className={`mb-1.5 block text-sm font-semibold ${T.body}`}>{t('Email')}</label>
               <input id="email" name="email" type="email" autoComplete="username" required placeholder="admin@yourclub.org" className={T.input} />
             </div>
             <div>
-              <label htmlFor="password" className={`mb-1.5 block text-sm font-semibold ${T.body}`}>Password</label>
-              <input id="password" name="password" type="password" autoComplete="current-password" required placeholder="Enter your password" className={T.input} />
+              <label htmlFor="password" className={`mb-1.5 block text-sm font-semibold ${T.body}`}>{t('Password')}</label>
+              <input id="password" name="password" type="password" autoComplete="current-password" required placeholder={t('Enter your password')} className={T.input} />
             </div>
             <button type="submit" disabled={busy} className={`${T.btnPrimary} w-full`}>
               {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-              {busy ? 'Signing in…' : 'Sign in'}
+              {busy ? t('Signing in…') : t('Sign in')}
             </button>
             {message && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">{message}</p>}
           </form>
 
-          <p className={`mt-6 flex items-center gap-2 text-sm ${T.muted}`}><Shield className="h-4 w-4" aria-hidden="true" />Admin access is protected by the club API.</p>
+          <p className={`mt-6 flex items-center gap-2 text-sm ${T.muted}`}><Shield className="h-4 w-4" aria-hidden="true" />{t('Admin access is protected by the club API.')}</p>
         </div>
       </div>
     </main>
@@ -1995,6 +2044,7 @@ const honorAdminRecordTypes = {
 
 function AdminDashboard({ theme, toggle }) {
   const { token, setToken } = useSiteStore();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [activeModule, setActiveModule] = useState('Players');
   const playersQ = useFetch('/players');
@@ -2018,9 +2068,9 @@ function AdminDashboard({ theme, toggle }) {
   };
   const count = (q) => (q.loading ? '…' : asList(q.data).length);
   const stats = [
-    { Icon: Users, label: 'Published players', value: count(playersQ) },
-    { Icon: CalendarDays, label: 'Upcoming fixtures', value: count(fixturesQ) },
-    { Icon: Newspaper, label: 'Published news', value: count(newsQ) },
+    { Icon: Users, label: t('Published players'), value: count(playersQ) },
+    { Icon: CalendarDays, label: t('Upcoming fixtures'), value: count(fixturesQ) },
+    { Icon: Newspaper, label: t('Published news'), value: count(newsQ) },
   ];
 
   return (
@@ -2031,21 +2081,22 @@ function AdminDashboard({ theme, toggle }) {
             <Crest size="sm" />
             <span className="flex flex-col leading-none">
               <b className={`text-xl font-bold uppercase ${T.heading}`} style={DISPLAY}>Gaashaan</b>
-              <span className={`text-xs ${T.muted}`}>Club admin</span>
+              <span className={`text-xs ${T.muted}`}>{t('Club admin')}</span>
             </span>
           </Link>
           <div className="flex items-center gap-2">
+            <LanguageSwitcher variant="admin" className="hidden sm:inline-flex" />
             <ThemeToggle theme={theme} toggle={toggle} />
-            <Link to="/" className={`${T.btnOutline} hidden !py-2 sm:inline-flex`}>View public site <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></Link>
+            <Link to="/" className={`${T.btnOutline} hidden !py-2 lg:inline-flex`}>{t('View public site')} <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></Link>
             <button type="button" onClick={signOut} className={`inline-flex items-center gap-1.5 rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40 ${FOCUS}`}>
-              <LogOut className="h-4 w-4" aria-hidden="true" />Sign out
+              <LogOut className="h-4 w-4" aria-hidden="true" />{t('Sign out')}
             </button>
           </div>
         </div>
       </header>
 
       <div className="mx-auto grid w-full max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[240px_1fr] lg:px-8">
-        <nav aria-label="Admin modules" className={`${T.card} h-fit p-2 lg:sticky lg:top-20`}>
+        <nav aria-label={t('Admin modules')} className={`${T.card} h-fit p-2 lg:sticky lg:top-20`}>
           <ul className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
             {adminModules.map(({ name, Icon }) => (
               <li key={name} className="shrink-0">
@@ -2055,7 +2106,7 @@ function AdminDashboard({ theme, toggle }) {
                   onClick={() => setActiveModule(name)}
                   className={`flex w-full items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition ${FOCUS} ${activeModule === name ? 'bg-lime-400 text-zinc-950' : `${T.body} hover:bg-zinc-100 dark:hover:bg-zinc-800`}`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{name}
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{t(name)}
                 </button>
               </li>
             ))}
@@ -2064,8 +2115,8 @@ function AdminDashboard({ theme, toggle }) {
 
         <div className="min-w-0 space-y-6">
           <div className={`${T.card} p-6`}>
-            <h1 className={`text-4xl font-bold uppercase leading-none ${T.heading}`} style={DISPLAY}>Dashboard</h1>
-            <p className={`mt-2 text-sm ${T.muted}`}>Manage the club's public website and keep information up to date.</p>
+            <h1 className={`text-4xl font-bold uppercase leading-none ${T.heading}`} style={DISPLAY}>{t('Dashboard')}</h1>
+            <p className={`mt-2 text-sm ${T.muted}`}>{t("Manage the club's public website and keep information up to date.")}</p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
@@ -2086,8 +2137,8 @@ function AdminDashboard({ theme, toggle }) {
                 : editableModules[activeModule] ? <AdminManager key={activeModule} entity={editableModules[activeModule]} recordType={honorAdminRecordTypes[activeModule]} />
                   : (
                     <div className={`${T.card} p-10 text-center`}>
-                      <h2 className={`text-3xl font-bold uppercase ${T.heading}`} style={DISPLAY}>{activeModule}</h2>
-                      <p className={`mt-2 text-sm ${T.muted}`}>This module is not available yet.</p>
+                      <h2 className={`text-3xl font-bold uppercase ${T.heading}`} style={DISPLAY}>{t(activeModule)}</h2>
+                      <p className={`mt-2 text-sm ${T.muted}`}>{t('This module is not available yet.')}</p>
                     </div>
                   )}
           </div>
@@ -2101,6 +2152,7 @@ function AdminDashboard({ theme, toggle }) {
    ROOT
    ===================================================================== */
 function ConnectionBanner() {
+  const { t } = useTranslation();
   const [state, setState] = useState({ status: 'checking' });
   const [nonce, setNonce] = useState(0);
   useEffect(() => {
@@ -2126,12 +2178,12 @@ function ConnectionBanner() {
   }, [nonce]);
   if (state.status === 'ok' || state.status === 'checking') return null;
   const message = state.status === 'network'
-    ? 'Cannot reach the club API. Check your connection, or the backend service may be offline.'
-    : 'The club API is reachable but the database is unavailable. Please try again shortly.';
+    ? t('Cannot reach the club API. Check your connection, or the backend service may be offline.')
+    : t('The club API is reachable but the database is unavailable. Please try again shortly.');
   return (
     <div role="alert" className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-center text-sm font-medium text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200">
       {message}{' '}
-      <button type="button" onClick={() => setNonce((n) => n + 1)} className="ml-1 rounded font-bold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">Retry</button>
+      <button type="button" onClick={() => setNonce((n) => n + 1)} className="ml-1 rounded font-bold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">{t('Retry')}</button>
     </div>
   );
 }

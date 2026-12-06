@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { X, Save, Loader2, Trash2, Plus } from 'lucide-react';
 import api from './api';
+import { useTranslation } from './i18n';
 
 const FORMATIONS = {
   '4-3-3': [[50,92,'GK'],[15,74,'DEF'],[38,78,'DEF'],[62,78,'DEF'],[85,74,'DEF'],[25,50,'MID'],[50,54,'MID'],[75,50,'MID'],[20,22,'FWD'],[50,16,'FWD'],[80,22,'FWD']],
@@ -26,8 +27,9 @@ const btnSecondary = `inline-flex items-center justify-center gap-1.5 rounded-lg
 const btnDanger = `inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40 ${FOCUS}`;
 
 export default function LineupEditor({ fixtureId, fixtureLabel, side = 'home', onClose }) {
+  const { t } = useTranslation();
   const isAway = side === 'away';
-  const sideLabel = isAway ? 'Away' : 'Home';
+  const sideLabel = isAway ? t('Away') : t('Home');
   const [formation, setFormation] = useState('4-3-3');
   const [starters, setStarters] = useState(emptyStarters('4-3-3'));
   const [subs, setSubs] = useState([]);
@@ -54,7 +56,7 @@ export default function LineupEditor({ fixtureId, fixtureLabel, side = 'home', o
           setPublished(Boolean(data.published));
         }
       })
-      .catch((e) => setError(e.response?.data?.error || 'Could not load squad or lineup.'))
+      .catch((e) => setError(e.response?.data?.error || t('Could not load squad or lineup.')))
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [fixtureId, side]);
@@ -110,16 +112,16 @@ export default function LineupEditor({ fixtureId, fixtureLabel, side = 'home', o
     };
     try {
       await api.put(`/admin/fixtures/${fixtureId}/lineup?side=${side}`, payload);
-      setNotice(`${sideLabel} lineup saved.`);
+      setNotice(`${sideLabel} ${t('lineup saved.')}`);
     } catch (e) {
-      setError(e.response?.data?.error || 'Could not save lineup.');
+      setError(e.response?.data?.error || t('Could not save lineup.'));
     } finally { setBusy(false); }
   }
 
   async function remove() {
-    if (!window.confirm(`Delete the ${sideLabel.toLowerCase()} lineup?`)) return;
+    if (!window.confirm(t('Delete the lineup?'))) return;
     try { await api.delete(`/admin/fixtures/${fixtureId}/lineup?side=${side}`); onClose(); }
-    catch (e) { setError(e.response?.data?.error || 'Could not delete lineup.'); }
+    catch (e) { setError(e.response?.data?.error || t('Could not delete lineup.')); }
   }
 
   const usedIds = new Set(starters.map((s) => s.playerId).filter(Boolean));
@@ -131,27 +133,27 @@ export default function LineupEditor({ fixtureId, fixtureLabel, side = 'home', o
       <div role="dialog" aria-modal="true" aria-labelledby="lineup-title" className="my-auto w-full max-w-4xl rounded-xl border border-zinc-200 bg-white text-zinc-900 shadow-lg dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
         <div className="flex items-center justify-between gap-3 border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
           <div>
-            <h3 id="lineup-title" className="text-3xl font-bold uppercase leading-none text-zinc-900 dark:text-white" style={DISPLAY}>{sideLabel} lineup and formation</h3>
-            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{fixtureLabel}{isAway ? ' · manual opponent names' : ''}</p>
+            <h3 id="lineup-title" className="text-3xl font-bold uppercase leading-none text-zinc-900 dark:text-white" style={DISPLAY}>{sideLabel} {t('lineup and formation')}</h3>
+            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{fixtureLabel}{isAway ? ` · ${t('manual opponent names')}` : ''}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close lineup" className={`rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white ${FOCUS}`}><X className="h-5 w-5" aria-hidden="true" /></button>
+          <button type="button" onClick={onClose} aria-label={t('Close lineup')} className={`rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white ${FOCUS}`}><X className="h-5 w-5" aria-hidden="true" /></button>
         </div>
 
         {loading ? (
-          <div className="flex items-center gap-2 p-10 text-sm text-zinc-600 dark:text-zinc-400" role="status"><Loader2 className="h-5 w-5 animate-spin text-lime-600 dark:text-lime-400" aria-hidden="true" /> Loading squad…</div>
+          <div className="flex items-center gap-2 p-10 text-sm text-zinc-600 dark:text-zinc-400" role="status"><Loader2 className="h-5 w-5 animate-spin text-lime-600 dark:text-lime-400" aria-hidden="true" /> {t('Loading squad…')}</div>
         ) : (
           <div className="space-y-6 p-5">
             <div className="flex flex-wrap items-end gap-3">
               <div>
-                <label htmlFor="lineup-formation" className={labelCls}>Formation</label>
+                <label htmlFor="lineup-formation" className={labelCls}>{t('Formation')}</label>
                 <select id="lineup-formation" value={formation} onChange={(e) => changeFormation(e.target.value)} className={inputCls}>
                   {Object.keys(FORMATIONS).map((f) => <option key={f} value={f}>{f}</option>)}
                 </select>
               </div>
               <label htmlFor="lineup-published" className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-zinc-300 bg-zinc-50 px-3.5 py-2.5 text-sm font-medium text-zinc-800 transition hover:border-lime-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200">
-                <input id="lineup-published" type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} className="h-4 w-4 accent-lime-500" /> Published (visible on site)
+                <input id="lineup-published" type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} className="h-4 w-4 accent-lime-500" /> {t('Published (visible on site)')}
               </label>
-              <span className="ml-auto rounded-full bg-lime-400/20 px-3 py-1 text-sm font-semibold text-lime-800 dark:text-lime-300">{assigned} of 11 starters chosen</span>
+              <span className="ml-auto rounded-full bg-lime-400/20 px-3 py-1 text-sm font-semibold text-lime-800 dark:text-lime-300">{assigned} / 11 {t('starters chosen')}</span>
             </div>
 
             {/* Pitch: scrolls sideways on small screens so the 11 selectors never overlap */}
@@ -200,8 +202,8 @@ export default function LineupEditor({ fixtureId, fixtureLabel, side = 'home', o
                         type="button"
                         onClick={() => setCaptain(i)}
                         aria-pressed={s.captain}
-                        aria-label={`Make position ${i + 1} captain`}
-                        title="Set captain"
+                        aria-label={t('Make position {n} captain', { n: i + 1 })}
+                        title={t('Set captain')}
                         className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold transition focus:outline-none focus:ring-2 focus:ring-lime-400 ${s.captain ? 'bg-lime-400 text-zinc-950' : 'bg-zinc-950/60 text-white hover:bg-zinc-950/80'}`}
                       >
                         C
@@ -215,20 +217,20 @@ export default function LineupEditor({ fixtureId, fixtureLabel, side = 'home', o
             {/* Substitutes */}
             <div>
               <div className="mb-3 flex items-center justify-between">
-                <h4 className="text-2xl font-bold uppercase text-zinc-900 dark:text-white" style={DISPLAY}>Substitutes</h4>
-                <button type="button" onClick={addSub} className={btnSecondary}><Plus className="h-4 w-4" aria-hidden="true" /> Add sub</button>
+                <h4 className="text-2xl font-bold uppercase text-zinc-900 dark:text-white" style={DISPLAY}>{t('Substitutes')}</h4>
+                <button type="button" onClick={addSub} className={btnSecondary}><Plus className="h-4 w-4" aria-hidden="true" /> {t('Add sub')}</button>
               </div>
               {subs.length === 0 ? (
-                <p className="text-sm text-zinc-600 dark:text-zinc-400">No substitutes added yet.</p>
+                <p className="text-sm text-zinc-600 dark:text-zinc-400">{t('No substitutes added yet.')}</p>
               ) : (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {subs.map((s, i) => (
                     <div key={i} className="flex items-center gap-2">
                       {isAway ? (
-                        <input value={s.name || ''} onChange={(e) => setSubs((prev) => prev.map((x, idx) => idx === i ? { ...x, playerId: 0, name: e.target.value } : x))} aria-label={`Substitute ${i + 1} name`} placeholder="Opponent name…" className={`${inputCls} w-full`} />
+                        <input value={s.name || ''} onChange={(e) => setSubs((prev) => prev.map((x, idx) => idx === i ? { ...x, playerId: 0, name: e.target.value } : x))} aria-label={`${t('Substitute')} ${i + 1}`} placeholder={t('Opponent name…')} className={`${inputCls} w-full`} />
                       ) : (
-                        <select value={s.playerId || ''} onChange={(e) => updateSub(i, e.target.value)} aria-label={`Substitute ${i + 1}`} className={`${inputCls} w-full`}>
-                          <option value="">Select player…</option>
+                        <select value={s.playerId || ''} onChange={(e) => updateSub(i, e.target.value)} aria-label={`${t('Substitute')} ${i + 1}`} className={`${inputCls} w-full`}>
+                          <option value="">{t('Select player…')}</option>
                           {activeSquad.filter((p) => (!usedIds.has(p.id) && !benchIds.has(p.id)) || String(p.id) === String(s.playerId)).map((p) => (
                             <option key={p.id} value={p.id}>{p.number != null ? `#${p.number} ` : ''}{p.name}</option>
                           ))}
@@ -245,9 +247,9 @@ export default function LineupEditor({ fixtureId, fixtureLabel, side = 'home', o
             {notice && <p className="rounded-lg border border-lime-300 bg-lime-50 px-3 py-2 text-sm font-medium text-lime-800 dark:border-lime-500/30 dark:bg-lime-950/30 dark:text-lime-300" role="status">{notice}</p>}
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-              <button type="button" onClick={remove} className={btnDanger}><Trash2 className="h-4 w-4" aria-hidden="true" /> Delete lineup</button>
+              <button type="button" onClick={remove} className={btnDanger}><Trash2 className="h-4 w-4" aria-hidden="true" /> {t('Delete lineup')}</button>
               <button type="button" onClick={save} disabled={busy} className={btnPrimary}>
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />} {busy ? 'Saving…' : 'Save lineup'}
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />} {busy ? t('Saving…') : t('Save lineup')}
               </button>
             </div>
           </div>
