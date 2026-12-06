@@ -127,6 +127,19 @@ const fmtTime = (v) => {
   const d = new Date(v);
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 };
+
+// Club timezone for official display. Fixtures may override it per-record.
+const CLUB_TZ = 'Africa/Mogadishu';
+const fmtDateTZ = (v, tz, o = { day: 'numeric', month: 'short', year: 'numeric' }) => {
+  if (!v) return '';
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { ...o, timeZone: tz || CLUB_TZ });
+};
+const fmtTimeTZ = (v, tz) => {
+  if (!v) return '';
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZone: tz || CLUB_TZ });
+};
 const kickoffMs = (i) => (i?.kickoff && !Number.isNaN(new Date(i.kickoff).getTime()) ? new Date(i.kickoff).getTime() : 0);
 const sortByKickoff = (list, dir = 'asc') => [...list].sort((a, b) => (dir === 'asc' ? kickoffMs(a) - kickoffMs(b) : kickoffMs(b) - kickoffMs(a)));
 
@@ -456,12 +469,18 @@ function PlayerCard({ player }) {
 
 function ResultCard({ item }) {
   const outcome = outcomeFor(item);
-  const date = fmtDate(item.kickoff);
+  const tz = item.timezone || CLUB_TZ;
+  const date = fmtDateTZ(item.kickoff, tz);
+  const time = fmtTimeTZ(item.kickoff, tz);
+  const end = item.endsAt ? fmtTimeTZ(item.endsAt, tz) : '';
   return (
     <div className={`${T.card} ${T.cardHover} border-l-4 p-4 sm:p-5 ${outcome?.label === 'Win' ? 'border-l-lime-500' : outcome?.label === 'Loss' ? 'border-l-red-500' : 'border-l-zinc-400'}`}>
       <div className={`mb-4 flex flex-wrap items-center justify-between gap-2 text-sm ${T.muted}`}>
-        <span className="font-semibold">{item.competition || 'Match'}{date ? ` · ${date}` : ''}</span>
-        {outcome && <span className={`rounded-full px-2.5 py-0.5 font-semibold ${outcome.cls}`}>{outcome.label}</span>}
+        <span className="font-semibold">{item.competition || 'Match'}{date ? ` · ${date}` : ''}{time ? ` · ${time}` : ''}{end ? `–${end}` : ''}</span>
+        <span className="flex items-center gap-2">
+          <span className="rounded-full bg-zinc-200 px-2.5 py-0.5 font-semibold text-zinc-700 dark:bg-zinc-700 dark:text-zinc-200">FT</span>
+          {outcome && <span className={`rounded-full px-2.5 py-0.5 font-semibold ${outcome.cls}`}>{outcome.label}</span>}
+        </span>
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
         <Team name={item.homeTeam} crest={item.homeCrestUrl} size="sm" inline reverse />
@@ -470,6 +489,35 @@ function ResultCard({ item }) {
         </div>
         <Team name={item.awayTeam} crest={item.awayCrestUrl} size="sm" inline />
       </div>
+    </div>
+  );
+}
+
+function LiveCard({ item }) {
+  const now = useNow(true);
+  const clock = matchClock(item, now);
+  const tz = item.timezone || CLUB_TZ;
+  const end = item.endsAt ? fmtTimeTZ(item.endsAt, tz) : '';
+  const hasScore = item.homeScore != null && item.awayScore != null;
+  return (
+    <div className={`${T.card} border-l-4 border-l-red-500 p-4 sm:p-5`}>
+      <div className={`mb-4 flex flex-wrap items-center justify-between gap-2 text-sm ${T.muted}`}>
+        <span className="font-semibold">{item.competition || 'Match'}{item.venue ? ` · ${item.venue}` : ''}</span>
+        <span className="inline-flex items-center gap-2 rounded-full bg-red-500/15 px-2.5 py-0.5 font-semibold text-red-600 dark:text-red-300">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none" aria-hidden="true" />
+          {item.paused ? 'Paused' : `${clock.period} ${clock.clock}`}
+        </span>
+      </div>
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <Team name={item.homeTeam} crest={item.homeCrestUrl} size="sm" inline reverse />
+        <div className="rounded-lg bg-zinc-950 px-4 py-2 text-3xl font-bold tabular-nums text-white dark:bg-lime-400 dark:text-zinc-950" style={DISPLAY}>
+          {hasScore ? `${item.homeScore} – ${item.awayScore}` : 'VS'}
+        </div>
+        <Team name={item.awayTeam} crest={item.awayCrestUrl} size="sm" inline />
+      </div>
+      <p className="mt-3 text-center text-xs text-zinc-500 dark:text-zinc-400">
+        Kickoff {fmtTimeTZ(item.kickoff, tz)}{end ? ` · End ${end}` : ''}{item.venue ? ` · ${item.venue}` : ''}
+      </p>
     </div>
   );
 }
@@ -1217,7 +1265,7 @@ function Hero({ settings, fixture }) {
   return (
     <section className="relative isolate overflow-hidden bg-zinc-950 text-white">
       {hasImage ? (
-        <img src={resolveMediaURL(settings.heroImageUrl)} alt="" fetchPriority="high" className="absolute inset-0 -z-10 h-full w-full object-cover" />
+        <img src={resolveMediaURL(settings.heroImageUrl)} alt="" fetchpriority="high" className="absolute inset-0 -z-10 h-full w-full object-cover" />
       ) : (
         <div aria-hidden="true" className="absolute inset-0 -z-10" style={{ backgroundImage: 'repeating-linear-gradient(90deg, #14230f 0 96px, #182b11 96px 192px)' }}>
           <div className="absolute left-1/2 top-1/2 h-[28rem] w-[28rem] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/10" />
@@ -1339,8 +1387,10 @@ function MatchCenter({ fixture, loading }) {
   const isLive = fixture.status === 'live' && clock.live;
   const isDone = fixture.status === 'completed' || clock.period === 'FT';
   const hasScore = fixture.homeScore != null && fixture.awayScore != null;
-  const dateLabel = fmtDate(fixture.kickoff, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) || 'Date to be confirmed';
-  const timeLabel = fmtTime(fixture.kickoff) || 'Time to be confirmed';
+  const tz = fixture.timezone || CLUB_TZ;
+  const dateLabel = fmtDateTZ(fixture.kickoff, tz, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) || 'Date to be confirmed';
+  const timeLabel = fmtTimeTZ(fixture.kickoff, tz) || 'Time to be confirmed';
+  const endLabel = fixture.endsAt ? fmtTimeTZ(fixture.endsAt, tz) : '';
   const status = fixture.status ? fixture.status.charAt(0).toUpperCase() + fixture.status.slice(1) : 'Upcoming';
   const pill = isDone ? 'Full time'
     : isLive ? `${clock.label} · ${clock.period} ${clock.clock}`
@@ -1371,7 +1421,7 @@ function MatchCenter({ fixture, loading }) {
 
         <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 border-t border-zinc-800 px-5 py-4 text-sm text-zinc-100 sm:px-8">
           <span className="inline-flex items-center gap-2"><CalendarDays className="h-4 w-4 text-lime-400" aria-hidden="true" />{dateLabel}</span>
-          <span className="inline-flex items-center gap-2"><Clock className="h-4 w-4 text-lime-400" aria-hidden="true" />Kickoff {timeLabel}</span>
+          <span className="inline-flex items-center gap-2"><Clock className="h-4 w-4 text-lime-400" aria-hidden="true" />Kickoff {timeLabel}{endLabel ? ` · End ${endLabel}` : ''}</span>
           {fixture.venue && <span className="inline-flex items-center gap-2"><MapPin className="h-4 w-4 text-lime-400" aria-hidden="true" />{fixture.venue}</span>}
         </div>
 
@@ -1415,10 +1465,12 @@ function Home() {
   const settings = useSiteStore((s) => s.clubSettings);
   const fixturesQ = useFetch('/fixtures?status=upcoming');
   const resultsQ = useFetch('/fixtures?status=completed');
+  const liveQ = useFetch('/fixtures?status=live');
   const playersQ = useFetch('/players?limit=8');
   const newsQ = useFetch('/news?limit=3');
   const historyQ = useFetch('/history');
 
+  const liveItems = sortByKickoff(asList(liveQ.data), 'asc');
   const upcoming = sortByKickoff(asList(fixturesQ.data).filter((f) => !f.status || f.status === 'upcoming'), 'asc');
   const nextFixture = upcoming[0] || asList(fixturesQ.data)[0];
   const results = sortByKickoff(asList(resultsQ.data), 'desc').slice(0, 4);
@@ -1430,6 +1482,11 @@ function Home() {
   return (
     <>
       <Hero settings={settings} fixture={nextFixture} />
+      {liveItems.length > 0 && (
+        <SectionShell eyebrow="Live now" title="Live matches">
+          <div className="grid gap-4 lg:grid-cols-2">{liveItems.map((f) => <LiveCard key={f.id} item={f} />)}</div>
+        </SectionShell>
+      )}
       <MatchCenter fixture={nextFixture} loading={fixturesQ.loading} />
 
       <SectionShell eyebrow="Final scores" title="Latest results" link={{ to: '/results', label: 'View all results' }}>
@@ -1630,6 +1687,11 @@ function FixtureRow({ item }) {
   const { lineups } = useLineups(item.id);
   const d = item.kickoff ? new Date(item.kickoff) : null;
   const valid = d && !Number.isNaN(d.getTime());
+  const tz = item.timezone || CLUB_TZ;
+  const now = useNow(valid);
+  const kickMs = valid ? d.getTime() : 0;
+  const countdown = valid && kickMs > now ? fmtCountdown((kickMs - now) / 1000) : '';
+  const endLabel = item.endsAt ? fmtTimeTZ(item.endsAt, tz) : '';
   return (
     <article className={`${T.card} overflow-hidden`}>
       <div className="grid gap-4 p-4 sm:grid-cols-[88px_1fr_auto] sm:items-center sm:p-5">
@@ -1650,7 +1712,8 @@ function FixtureRow({ item }) {
           </div>
         </div>
         <div className={`space-y-1 text-sm ${T.muted} sm:text-right`}>
-          {valid && <p className="inline-flex items-center gap-1.5 sm:justify-end"><Clock className="h-4 w-4" aria-hidden="true" />{fmtTime(item.kickoff)}</p>}
+          {valid && <p className="inline-flex items-center gap-1.5 sm:justify-end"><Clock className="h-4 w-4" aria-hidden="true" />{fmtTimeTZ(item.kickoff, tz)}{endLabel ? ` – ${endLabel}` : ''}</p>}
+          {countdown && <p className="inline-flex items-center gap-1.5 font-semibold text-lime-700 sm:justify-end dark:text-lime-300">Kickoff in {countdown}</p>}
           {item.venue && <p className="flex items-center gap-1.5 sm:justify-end"><MapPin className="h-4 w-4" aria-hidden="true" />{item.venue}</p>}
         </div>
       </div>
@@ -1850,7 +1913,7 @@ function PublicDetail({ kind }) {
 function AdminLogin({ theme, toggle }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const { setToken, setRefreshToken } = useSiteStore();
+  const { setToken } = useSiteStore();
   const navigate = useNavigate();
 
   async function signIn(event) {
@@ -1860,7 +1923,6 @@ function AdminLogin({ theme, toggle }) {
     try {
       const { data } = await api.post('/auth/login', { email: form.get('email'), password: form.get('password') });
       setAuthToken(data.token); setToken(data.token);
-      if (data.refreshToken) setRefreshToken(data.refreshToken);
       navigate('/admin/dashboard');
     } catch (error) {
       setMessage(error.response?.data?.error || 'Could not connect to the club API. Please try again.');
@@ -1932,7 +1994,7 @@ const honorAdminRecordTypes = {
 };
 
 function AdminDashboard({ theme, toggle }) {
-  const { token, setToken, setRefreshToken } = useSiteStore();
+  const { token, setToken } = useSiteStore();
   const navigate = useNavigate();
   const [activeModule, setActiveModule] = useState('Players');
   const playersQ = useFetch('/players');
@@ -1947,11 +2009,11 @@ function AdminDashboard({ theme, toggle }) {
   if (!token) return null;
   // Await the server-side revocation before clearing the local token, otherwise
   // the request interceptor would run after the token is gone and send the
-  // logout unauthenticated (requireAdmin would reject it and the refresh token
-  // would never be revoked).
+  // logout unauthenticated (requireAdmin would reject it and the refresh cookie
+  // would never be cleared).
   const signOut = async () => {
     try { await api.post('/admin/auth/logout'); } catch { /* best-effort revocation */ }
-    setAuthToken(''); setToken(''); setRefreshToken('');
+    setAuthToken(''); setToken('');
     navigate('/admin/login');
   };
   const count = (q) => (q.loading ? '…' : asList(q.data).length);
@@ -2038,6 +2100,36 @@ function AdminDashboard({ theme, toggle }) {
 /* =====================================================================
    ROOT
    ===================================================================== */
+function ConnectionBanner() {
+  const [state, setState] = useState({ status: 'checking' });
+  const [nonce, setNonce] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setState({ status: 'checking' });
+    api.get('/health', { timeout: 8000 })
+      .then(({ data }) => { if (active) setState({ status: data?.database === 'up' ? 'ok' : 'db' }); })
+      .catch((e) => {
+        if (!active) return;
+        // Database-down ONLY when the API explicitly answers 503 with database:"down".
+        // Everything else (ECONNREFUSED, no response, 5xx from the dev proxy, etc.)
+        // means the API itself is unreachable.
+        const isDbDown = e.response?.status === 503 && e.response?.data?.database === 'down';
+        setState({ status: isDbDown ? 'db' : 'network' });
+      });
+    return () => { active = false; };
+  }, [nonce]);
+  if (state.status === 'ok' || state.status === 'checking') return null;
+  const message = state.status === 'network'
+    ? 'Cannot reach the club API. Check your connection, or the backend service may be offline.'
+    : 'The club API is reachable but the database is unavailable. Please try again shortly.';
+  return (
+    <div role="alert" className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-center text-sm font-medium text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200">
+      {message}{' '}
+      <button type="button" onClick={() => setNonce((n) => n + 1)} className="ml-1 rounded font-bold underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">Retry</button>
+    </div>
+  );
+}
+
 export default function App() {
   const setClubSettings = useSiteStore((s) => s.setClubSettings);
   const { theme, toggle } = useTheme();
@@ -2050,8 +2142,10 @@ export default function App() {
   }, [setClubSettings]);
 
   return (
-    <Routes>
-      <Route element={<PublicLayout theme={theme} toggle={toggle} />}>
+    <>
+      <ConnectionBanner />
+      <Routes>
+        <Route element={<PublicLayout theme={theme} toggle={toggle} />}>
         <Route path="/" element={<Home />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
@@ -2067,6 +2161,7 @@ export default function App() {
       </Route>
       <Route path="/admin/login" element={<AdminLogin theme={theme} toggle={toggle} />} />
       <Route path="/admin/dashboard" element={<AdminDashboard theme={theme} toggle={toggle} />} />
-    </Routes>
+      </Routes>
+    </>
   );
 }

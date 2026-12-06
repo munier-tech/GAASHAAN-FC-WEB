@@ -4,6 +4,9 @@ import api, { resolveMediaURL } from './api';
 import MediaLibrary from './MediaLibrary';
 import LineupEditor from './LineupEditor';
 
+const CLUB_TZ = 'Africa/Mogadishu';
+const TIMEZONES = [CLUB_TZ, 'Africa/Nairobi', 'Africa/Djibouti', 'Africa/Addis_Ababa', 'UTC'];
+
 const collections = {
   players: {
     title: 'Players', endpoint: '/admin/players', columns: ['name', 'position', 'number', 'published'],
@@ -14,18 +17,20 @@ const collections = {
     ],
   },
   results: {
-    title: 'Results', endpoint: '/admin/fixtures?status=completed', columns: ['homeTeam', 'awayTeam', 'homeScore', 'awayScore', 'kickoff', 'status'],
+    title: 'Results', endpoint: '/admin/fixtures?status=completed', columns: ['homeTeam', 'awayTeam', 'homeScore', 'awayScore', 'kickoff', 'endsAt', 'status'],
     fields: [
       ['homeTeam', 'Home team', 'text', true], ['homeCrestUrl', 'Home crest', 'media'], ['awayTeam', 'Away team', 'text', true], ['awayCrestUrl', 'Away crest', 'media'],
-      ['kickoff', 'Kick-off', 'datetime-local'], ['venue', 'Venue', 'text'], ['competition', 'Competition', 'text'], ['status', 'Status', 'select', true, ['completed']],
+      ['kickoff', 'Match date & kickoff time', 'datetime-local', true], ['endsAt', 'Match end date & time', 'datetime-local'],
+      ['timezone', 'Time zone', 'select', false, TIMEZONES], ['venue', 'Venue', 'text'], ['competition', 'Competition', 'text'], ['status', 'Status', 'select', true, ['completed']],
       ['homeScore', 'Home score', 'number', true], ['awayScore', 'Away score', 'number', true], ['published', 'Published', 'checkbox'],
     ],
   },
   fixtures: {
-    title: 'Fixtures', endpoint: '/admin/fixtures?completed=false', columns: ['homeTeam', 'awayTeam', 'kickoff', 'status'],
+    title: 'Fixtures', endpoint: '/admin/fixtures?completed=false', columns: ['homeTeam', 'awayTeam', 'kickoff', 'endsAt', 'status'],
     fields: [
       ['homeTeam', 'Home team', 'text', true], ['homeCrestUrl', 'Home crest', 'media'], ['awayTeam', 'Away team', 'text', true], ['awayCrestUrl', 'Away crest', 'media'],
-      ['kickoff', 'Kick-off', 'datetime-local'], ['posterUrl', 'Match poster', 'media'], ['venue', 'Venue', 'text'], ['competition', 'Competition', 'text'],
+      ['kickoff', 'Match date & kickoff time', 'datetime-local', true], ['endsAt', 'Match end date & time', 'datetime-local'],
+      ['timezone', 'Time zone', 'select', false, TIMEZONES], ['posterUrl', 'Match poster', 'media'], ['venue', 'Venue', 'text'], ['competition', 'Competition', 'text'],
       ['status', 'Status', 'select', true, ['upcoming', 'live', 'completed', 'postponed', 'cancelled']],
       ['homeScore', 'Home score', 'number'], ['awayScore', 'Away score', 'number'], ['report', 'Match report', 'textarea'], ['published', 'Published', 'checkbox'],
     ],
@@ -103,6 +108,46 @@ function displayValue(value) {
   if (value == null || value === '') return '—';
   if (typeof value === 'string' && value.includes('T')) return new Date(value).toLocaleString();
   return String(value);
+}
+
+// tzOffsetMs returns the offset (zone - UTC) in milliseconds at a given instant.
+function tzOffsetMs(date, tz) {
+  const dtf = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz, hour12: false,
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  });
+  const p = dtf.formatToParts(date).reduce((a, x) => (a[x.type] = x.value, a), {});
+  const asUTC = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+  return asUTC - date.getTime();
+}
+
+// toZonedInput renders a stored UTC ISO timestamp as "YYYY-MM-DDTHH:mm" wall time
+// in the given IANA zone, for a datetime-local input.
+function toZonedInput(iso, tz) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const dtf = new Intl.DateTimeFormat('en-CA', {
+    timeZone: tz || CLUB_TZ, hour12: false,
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+  });
+  const p = dtf.formatToParts(d).reduce((a, x) => (a[x.type] = x.value, a), {});
+  const hh = p.hour === '24' ? '00' : p.hour;
+  return `${p.year}-${p.month}-${p.day}T${hh}:${p.minute}`;
+}
+
+// fromZonedInput interprets a datetime-local wall time in the given IANA zone and
+// returns the corresponding UTC ISO string.
+function fromZonedInput(local, tz) {
+  if (!local) return null;
+  const [datePart, timePart = '00:00'] = local.split('T');
+  const [y, mo, d] = datePart.split('-').map(Number);
+  const [h, mi] = timePart.split(':').map(Number);
+  const base = Date.UTC(y, mo - 1, d, h, mi, 0);
+  let utc = base;
+  for (let i = 0; i < 3; i += 1) utc = base - tzOffsetMs(new Date(utc), tz || CLUB_TZ);
+  return new Date(utc).toISOString();
 }
 
 /* ── design tokens (shared look with App.jsx; theme follows the site's `dark` class) ── */
@@ -264,9 +309,12 @@ export default function AdminManager({ entity, recordType = '' }) {
 
   function startEdit(row) {
     const next = { ...blankRecord(collection), ...row };
+    const tz = next.timezone || CLUB_TZ;
     for (const [name, , type] of collection.fields) {
-      if (type === 'datetime-local' && next[name]) next[name] = new Date(next[name]).toISOString().slice(0, 16);
-      if (type === 'date' && next[name]) next[name] = new Date(next[name]).toISOString().slice(0, 10);
+      if (name === 'kickoff' || name === 'endsAt') {
+        next[name] = toZonedInput(next[name], tz);
+      } else if (type === 'datetime-local' && next[name]) next[name] = new Date(next[name]).toISOString().slice(0, 16);
+      else if (type === 'date' && next[name]) next[name] = new Date(next[name]).toISOString().slice(0, 10);
     }
     setRecord(next);
     setEditingId(row.id);
@@ -280,10 +328,24 @@ export default function AdminManager({ entity, recordType = '' }) {
     setError('');
     const payload = { ...record };
     if (entity === 'results' && !payload.status) payload.status = 'completed';
+    const tz = payload.timezone || CLUB_TZ;
+    const isFixtureEntity = entity === 'fixtures' || entity === 'results';
     for (const [name, , type] of collection.fields) {
+      if (isFixtureEntity && (name === 'kickoff' || name === 'endsAt')) {
+        payload[name] = payload[name] ? fromZonedInput(payload[name], tz) : null;
+        continue;
+      }
       if (type === 'number') payload[name] = payload[name] === '' || payload[name] == null ? null : Math.trunc(Number(payload[name]));
       if ((type === 'datetime-local' || type === 'date') && payload[name]) payload[name] = new Date(payload[name]).toISOString();
       if (type === 'datetime-local' && !payload[name]) payload[name] = null;
+    }
+    if (isFixtureEntity) {
+      if (!payload.kickoff) { setError('Match date and kickoff time are required.'); setBusy(false); return; }
+      if (!editingId && !payload.endsAt) { setError('Match end date and time are required for a new fixture.'); setBusy(false); return; }
+      if (payload.endsAt && new Date(payload.endsAt) <= new Date(payload.kickoff)) {
+        setError('Match end must be later than the kickoff time.'); setBusy(false); return;
+      }
+      if (!payload.timezone) payload.timezone = CLUB_TZ;
     }
     try {
       if (editingId) await api.patch(withID(collectionEndpoint, editingId), payload);
@@ -530,6 +592,14 @@ export default function AdminManager({ entity, recordType = '' }) {
                     })}
                     <td className="whitespace-nowrap px-4 py-3 text-right">
                       <div className="flex justify-end gap-2">
+                        {(entity === 'fixtures' || entity === 'results') && !row.endsAt && (
+                          <span
+                            title="This fixture has no configured end time — add one so the lifecycle can complete it automatically."
+                            className="inline-flex items-center rounded-full bg-amber-400/20 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300"
+                          >
+                            Needs review
+                          </span>
+                        )}
                         {(entity === 'fixtures' || entity === 'results') && row.status === 'completed' && (
                           <span
                             title={row.statusManual ? 'Result manually confirmed by an administrator' : 'Auto-completed by the scheduler — score not verified'}

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -17,10 +18,25 @@ import (
 
 // Access tokens are short-lived (5 minutes); refresh tokens live for 3 days and
 // are rotated on every use. A refresh token can never be used as an access token.
+// The refresh token is stored ONLY in an HttpOnly cookie (never in the response
+// body or localStorage); only its hash is persisted in PostgreSQL.
 const (
 	accessTokenTTL  = 5 * time.Minute
 	refreshTokenTTL = 72 * time.Hour
+	refreshCookie   = "gaashaan_refresh"
 )
+
+func secureCookies() bool { return strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "production") }
+
+func setRefreshCookie(c *gin.Context, raw string) {
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie(refreshCookie, raw, int(refreshTokenTTL.Seconds()), "/api/v1", "", secureCookies(), true)
+}
+
+func clearRefreshCookie(c *gin.Context) {
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie(refreshCookie, "", -1, "/api/v1", "", secureCookies(), true)
+}
 
 type claims struct {
 	UserID uint   `json:"uid"`
@@ -92,25 +108,32 @@ func login(db *gorm.DB, secret string) gin.HandlerFunc {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create session"})
 			return
 		}
+		setRefreshCookie(c, refresh)
 		c.JSON(http.StatusOK, gin.H{
-			"token":        access,
-			"refreshToken": refresh,
-			"user":         gin.H{"id": user.ID, "name": user.Name, "email": user.Email, "role": user.Role},
+			"token": access,
+			"user":  gin.H{"id": user.ID, "name": user.Name, "email": user.Email, "role": user.Role},
 		})
 	}
 }
 
-// refresh validates a refresh token, rotates it (single use) and returns a new pair.
+// refresh validates the refresh token (from the HttpOnly cookie, with a body
+// fallback for non-browser clients), rotates it (single use) and returns a new
+// access token plus a rotated cookie.
 func refresh(db *gorm.DB, secret string) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		var input struct {
-			RefreshToken string `json:"refreshToken" binding:"required"`
+		raw, _ := c.Cookie(refreshCookie)
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			var input struct {
+				RefreshToken string `json:"refreshToken"`
+			}
+			_ = c.ShouldBindJSON(&input)
+			raw = strings.TrimSpace(input.RefreshToken)
 		}
-		if c.ShouldBindJSON(&input) != nil || strings.TrimSpace(input.RefreshToken) == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "refreshToken is required"})
+		if raw == "" {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "refresh token is required"})
 			return
 		}
-		raw := strings.TrimSpace(input.RefreshToken)
 		token, err := jwt.ParseWithClaims(raw, &claims{}, func(t *jwt.Token) (any, error) {
 			if t.Method != jwt.SigningMethodHS256 {
 				return nil, jwt.ErrTokenSignatureInvalid
@@ -118,22 +141,26 @@ func refresh(db *gorm.DB, secret string) gin.HandlerFunc {
 			return []byte(secret), nil
 		})
 		if err != nil || !token.Valid {
+			clearRefreshCookie(c)
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired refresh token"})
 			return
 		}
 		cl, ok := token.Claims.(*claims)
 		if !ok || cl.Type != "refresh" {
+			clearRefreshCookie(c)
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid refresh token"})
 			return
 		}
 		// The presented token must still exist in storage (not revoked/rotated).
 		var stored models.RefreshToken
 		if db.Where("token_hash = ?", hashToken(raw)).First(&stored).Error != nil {
+			clearRefreshCookie(c)
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "refresh token has been revoked"})
 			return
 		}
 		var user models.User
 		if db.First(&user, cl.UserID).Error != nil || !user.Active {
+			clearRefreshCookie(c)
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "account is no longer active"})
 			return
 		}
@@ -144,7 +171,8 @@ func refresh(db *gorm.DB, secret string) gin.HandlerFunc {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not refresh session"})
 			return
 		}
-		c.JSON(http.StatusOK, gin.H{"token": access, "refreshToken": newRefresh})
+		setRefreshCookie(c, newRefresh)
+		c.JSON(http.StatusOK, gin.H{"token": access})
 	}
 }
 
@@ -155,6 +183,7 @@ func logout(db *gorm.DB) gin.HandlerFunc {
 		if id, ok := userID.(uint); ok {
 			db.Where("user_id = ?", id).Delete(&models.RefreshToken{})
 		}
+		clearRefreshCookie(c)
 		c.Status(http.StatusNoContent)
 	}
 }

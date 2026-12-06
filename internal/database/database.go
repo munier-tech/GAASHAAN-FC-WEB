@@ -7,10 +7,34 @@ import (
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
+	"os"
 	"strings"
+	"time"
 )
 
-func Connect(url string) (*gorm.DB, error) { return gorm.Open(postgres.Open(url), &gorm.Config{}) }
+func Connect(url string) (*gorm.DB, error) {
+	cfg := &gorm.Config{}
+	// Never emit SQL statements (which can include row data) to production logs.
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "production") {
+		cfg.Logger = logger.Default.LogMode(logger.Silent)
+	}
+	db, err := gorm.Open(postgres.Open(url), cfg)
+	if err != nil {
+		return nil, err
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		return nil, err
+	}
+	// Connection pool + timeouts so a slow/unreachable hosted Postgres fails fast
+	// instead of hanging request handlers.
+	sqlDB.SetMaxOpenConns(10)
+	sqlDB.SetMaxIdleConns(5)
+	sqlDB.SetConnMaxLifetime(30 * time.Minute)
+	sqlDB.SetConnMaxIdleTime(5 * time.Minute)
+	return db, nil
+}
 
 func Migrate(db *gorm.DB) error {
 	if err := db.AutoMigrate(

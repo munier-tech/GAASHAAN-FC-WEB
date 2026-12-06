@@ -22,8 +22,64 @@ import (
 	"gorm.io/gorm"
 )
 
+// healthHandler reports API availability, database connectivity and the
+// application environment. It never exposes secrets or connection strings and
+// returns HTTP 503 when the database is unreachable.
+func healthHandler(db *gorm.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		env := strings.TrimSpace(os.Getenv("APP_ENV"))
+		if env == "" {
+			env = "development"
+		}
+		dbUp := true
+		if err := db.WithContext(c.Request.Context()).Exec("SELECT 1").Error; err != nil {
+			dbUp = false
+		}
+		status := http.StatusOK
+		if !dbUp {
+			status = http.StatusServiceUnavailable
+		}
+		c.JSON(status, gin.H{
+			"status":  map[bool]string{true: "ok", false: "degraded"}[dbUp],
+			"api":     "ok",
+			"database": map[bool]string{true: "up", false: "down"}[dbUp],
+			"environment": env,
+		})
+	}
+}
+
+// CORS returns a Gin middleware that allows only the configured exact origins,
+// with credentials, and short-circuits preflight OPTIONS requests.
+func CORS(origins string) gin.HandlerFunc {
+	allowed := map[string]bool{}
+	for _, origin := range strings.Split(origins, ",") {
+		if v := strings.TrimSpace(origin); v != "" {
+			allowed[v] = true
+		}
+	}
+	return func(c *gin.Context) {
+		origin := c.GetHeader("Origin")
+		if allowed[origin] {
+			c.Header("Access-Control-Allow-Origin", origin)
+			c.Header("Vary", "Origin")
+			c.Header("Access-Control-Allow-Credentials", "true")
+		}
+		c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+		c.Header("Access-Control-Allow-Methods", "GET, POST, PATCH, PUT, DELETE, OPTIONS")
+		if c.Request.Method == http.MethodOptions {
+			c.AbortWithStatus(http.StatusNoContent)
+			return
+		}
+		c.Next()
+	}
+}
+
+// cronReconcile removed: fixture lifecycle is reconciled at request time in
+// listFixtures (no background scheduler, no cron).
+
 func Register(r *gin.Engine, db *gorm.DB, secret, uploadDir, openAIAPIKey, openAIModel string) {
 	v1 := r.Group("/api/v1")
+	v1.GET("/health", healthHandler(db))
 	v1.POST("/auth/login", login(db, secret))
 	v1.POST("/auth/refresh", refresh(db, secret))
 	v1.GET("/club-settings", func(c *gin.Context) {
@@ -518,25 +574,49 @@ func isAllowedContentURL(value string) bool {
 		return !strings.Contains(value, "..")
 	}
 	parsed, err := url.Parse(value)
-	return err == nil && parsed.Host != "" && parsed.User == nil && (parsed.Scheme == "https" || parsed.Scheme == "http")
+	if err != nil || parsed.Host == "" || parsed.User != nil {
+		return false
+	}
+	if parsed.Scheme == "https" {
+		return true
+	}
+	// Plain http is only tolerated outside production; production requires https.
+	if parsed.Scheme == "http" {
+		return !strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "production")
+	}
+	return false
 }
 
 func uploadMedia(uploadDir string, db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if uploadDir == "" {
-			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "media storage is not configured"})
-			return
+		useBlob := blobEnabled()
+		if !useBlob {
+			// Production must never silently fall back to the ephemeral Vercel
+			// filesystem: require an explicit configuration error instead.
+			if strings.EqualFold(strings.TrimSpace(os.Getenv("APP_ENV")), "production") {
+				c.JSON(http.StatusServiceUnavailable, gin.H{"error": "media storage is not configured: set BLOB_READ_WRITE_TOKEN"})
+				return
+			}
+			if uploadDir == "" {
+				c.JSON(http.StatusServiceUnavailable, gin.H{"error": "media storage is not configured"})
+				return
+			}
 		}
-		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 10<<20)
+		maxBytes := int64(10 << 20)
+		if useBlob {
+			// Vercel Function request bodies are capped (~4.5 MB); keep a safe margin.
+			maxBytes = 4 << 20
+		}
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBytes)
 		file, header, err := c.Request.FormFile("file")
 		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "choose an image up to 10 MB"})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "choose an image within the size limit"})
 			return
 		}
 		defer file.Close()
-		data, err := io.ReadAll(io.LimitReader(file, (10<<20)+1))
-		if err != nil || len(data) == 0 || len(data) > 10<<20 {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "image must be between 1 byte and 10 MB"})
+		data, err := io.ReadAll(io.LimitReader(file, maxBytes+1))
+		if err != nil || len(data) == 0 || int64(len(data)) > maxBytes {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "image must be a non-empty file within the size limit"})
 			return
 		}
 		contentType := http.DetectContentType(data)
@@ -552,22 +632,36 @@ func uploadMedia(uploadDir string, db *gorm.DB) gin.HandlerFunc {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not store image"})
 			return
 		}
-		if err := os.MkdirAll(uploadDir, 0750); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not store image"})
-			return
-		}
 		name := hex.EncodeToString(id) + ext
-		if err := os.WriteFile(filepath.Join(uploadDir, name), data, 0640); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not store image"})
-			return
+		var storedURL string
+		if useBlob {
+			storedURL, err = blobPut(c.Request.Context(), data, contentType, name)
+			if err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "could not store image"})
+				return
+			}
+		} else {
+			if err := os.MkdirAll(uploadDir, 0750); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "could not store image"})
+				return
+			}
+			if err := os.WriteFile(filepath.Join(uploadDir, name), data, 0640); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": "could not store image"})
+				return
+			}
+			storedURL = "/uploads/" + name
 		}
 		userID, _ := c.Get("userID")
-		media := models.Media{URL: "/uploads/" + name, Filename: name, ContentType: contentType, SizeBytes: int64(len(data)), AltText: strings.TrimSpace(c.PostForm("altText"))}
+		media := models.Media{URL: storedURL, Filename: name, ContentType: contentType, SizeBytes: int64(len(data)), AltText: strings.TrimSpace(c.PostForm("altText"))}
 		if id, ok := userID.(uint); ok {
 			media.UploadedBy = id
 		}
 		if err := db.Create(&media).Error; err != nil {
-			_ = os.Remove(filepath.Join(uploadDir, name))
+			if useBlob {
+				_ = blobDelete(c.Request.Context(), storedURL)
+			} else {
+				_ = os.Remove(filepath.Join(uploadDir, name))
+			}
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not store image metadata"})
 			return
 		}
@@ -612,11 +706,14 @@ func deleteMedia(db *gorm.DB, uploadDir string) gin.HandlerFunc {
 			c.JSON(http.StatusConflict, gin.H{"error": "stored media filename is invalid"})
 			return
 		}
-		if uploadDir != "" {
+		if uploadDir != "" && !strings.HasPrefix(media.URL, "http") {
 			if err := os.Remove(filepath.Join(uploadDir, media.Filename)); err != nil && !os.IsNotExist(err) {
 				c.JSON(http.StatusInternalServerError, gin.H{"error": "could not remove media file"})
 				return
 			}
+		}
+		if blobEnabled() && strings.HasPrefix(media.URL, "http") {
+			_ = blobDelete(c.Request.Context(), media.URL)
 		}
 		if err := db.Delete(&media).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not remove media record"})
@@ -696,6 +793,13 @@ func getPlayer(db *gorm.DB) gin.HandlerFunc {
 }
 func listFixtures(db *gorm.DB, all bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		// Request-time lifecycle reconciliation (no background scheduler): public
+		// requests first persist any due status transitions so the response is
+		// always accurate even after hours of inactivity. Reconcile is idempotent
+		// and only touches non-manual upcoming/live fixtures.
+		if !all {
+			Reconcile(db)
+		}
 		p, n := page(c)
 		q := db.Model(&models.Fixture{})
 		if !all {

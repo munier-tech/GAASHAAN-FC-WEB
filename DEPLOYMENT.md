@@ -1,245 +1,199 @@
-# Gaashaan FC — Deployment Guide
+# Gaashaan FC — Deployment Guide (single Vercel project)
 
-This document prepares the **complete** system (React frontend + Go backend + PostgreSQL)
-for production. It records what was inspected, the selected architecture, what was
-changed, and the exact remaining steps. **Nothing has been deployed or pushed** — that
+This document describes the **final** architecture: **one** repository, **one** Vercel
+project, **one** deployment that serves the React SPA **and** the Go API, backed by Neon
+Postgres and Vercel Blob for uploads. **Nothing has been deployed or pushed** — that
 requires your explicit approval and real credentials.
 
 Status legend: **READY** · **COMPLETED** · **REQUIRES CONFIGURATION** · **BLOCKED**
 
 ---
 
-## 1. Current architecture (inspected)
+## 1. Final architecture (what is actually implemented)
+
+```
+                          ┌───────────────────────────────────────┐
+    Browser  ───────────► │  Vercel — ONE project, ONE deployment   │
+                          │  • React SPA  → frontend/dist           │
+                          │  • Go API   → /api/index.go (function)  │
+                          │  • rewrites: /api/v1/* → function,      │
+                          │    everything else → index.html         │
+                          └───────────────┬───────────────┬─────────┘
+                                          │               │  Vercel Blob REST
+                                          │ DATABASE_URL  │  (BLOB_READ_WRITE_TOKEN)
+                                          ▼               ▼
+                          ┌───────────────────────┐  ┌──────────────────┐
+                          │  Neon PostgreSQL       │  │  Vercel Blob      │
+                          │  (serverless Postgres) │  │  (image storage)  │
+                          └───────────────────────┘  └──────────────────┘
+```
 
 | Layer | Technology | Notes |
 |---|---|---|
-| Frontend | React 18 + Vite 6 + Tailwind + Zustand + React Router (BrowserRouter) | `frontend/` |
-| Backend | Go 1.24 + Gin + GORM | `backend/` (`cmd/server`, `internal/{api,config,database,models}`) |
-| Database | PostgreSQL (GORM `postgres` driver) | `DATABASE_URL` or `DB_*` parts |
-| Auth | JWT access (5 min) + refresh (3 days, rotated, hashed) | Bearer tokens in `Authorization` header (localStorage), **not cookies** |
-| Scheduler | In-process goroutine (`api.StartScheduler`) reconciles fixtures every 10 s | `backend/internal/api/lifecycle.go` |
-| Lineups | Both teams (home = squad, away = manual) | `Lineup.Side`, `LineupEditor.jsx` |
-| Uploads | Local disk `UPLOAD_DIR` served at `/uploads` via `r.Static` | `uploadMedia` in `routes.go` |
-| Modules | Squad, Fixtures, Results, News, Honors & Awards, Sponsors, Transfers, History, Gallery/Media, Club Settings, Audit Log | `internal/api/routes.go` |
+| Frontend | React 19 + Vite 6 + Tailwind + Zustand + React Router | `frontend/` → `frontend/dist` |
+| API | Go + Gin + GORM, file-based Vercel function | `api/index.go` (entry), `internal/**` |
+| Database | Neon Postgres (serverless) | `DATABASE_URL` |
+| Auth | Access token 5 min (localStorage) + refresh 3 days in **HttpOnly cookie** | `internal/api/auth.go` |
+| Uploads | Vercel Blob REST when `BLOB_READ_WRITE_TOKEN` set, else local disk | `internal/api/blob.go`, `uploadMedia` |
+| Fixture lifecycle | **Per-request** reconciliation (no cron, no goroutine) | `listFixtures` → `Reconcile` |
+| Modules | Squad, Fixtures, Results, News, Honors, Sponsors, Transfers, History, Gallery, Settings, Audit | `internal/api/routes.go` |
 
-API base URL: frontend reads `import.meta.env.VITE_API_URL || '/api/v1'`
-(`frontend/src/api.js`). `/uploads/...` media URLs are resolved against the API
-origin by `resolveMediaURL`.
-
-Environment variables in use: `DATABASE_URL`, `DB_HOST/PORT/NAME/USER/PASSWORD/SSLMODE`,
-`POSTGRES_*`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `APP_ENV`, `PORT`/`API_PORT`,
-`ALLOWED_ORIGINS`, `UPLOAD_DIR`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `BRAVE_SEARCH_API_KEY`,
-and frontend `VITE_API_URL`.
-
-### Vercel incompatibilities found (before changing anything)
-1. **Scheduler** — `StartScheduler` assumes a long-lived process. Vercel serverless
-   functions are ephemeral and cannot be relied on to run a permanent background ticker.
-2. **Uploads** — `UPLOAD_DIR` writes to the local filesystem and serves via `r.Static`.
-   Vercel serverless filesystems are ephemeral/read-only; uploads would be lost.
-3. **Server bootstrap** — `main()` calls `ListenAndServe` and runs migrations + admin
-   seeding + scheduler on boot. That is container-oriented, not a serverless handler.
-4. **Migrations on every cold start** — safe (AutoMigrate is additive) but undesirable
-   to run per serverless invocation.
-
-Conclusion: the Go backend is **not** a safe fit for Vercel serverless. It runs
-correctly as an **always-on container** (Dockerfile + Compose already exist).
+- `go.mod` / `go.sum` are at the **repo root** (required by Vercel Go); module path is
+  `gaashaan/backend`. `go.work` uses `.`.
+- `backend/cmd/server/main.go` is kept **only** for running the API locally as a
+  persistent server; it is not deployed.
+- Frontend API base is the relative `/api/v1` in **both** local dev (Vite proxy) and
+  production (Vercel rewrite). `VITE_API_BASE_URL` is optional and only needed if the API
+  is moved to a different origin.
 
 ---
 
-## 2. Selected deployment architecture
+## 2. Environment variables (set in Vercel → Settings → Environment Variables)
 
-```
-                         ┌─────────────────────────────┐
-   Browser  ───────────► │  Vercel (static SPA)         │
-                         │  frontend/ → frontend/dist   │
-                         │  SPA rewrites → index.html   │
-                         └───────────────┬─────────────┘
-                                         │  VITE_API_URL (https)
-                                         ▼
-                         ┌─────────────────────────────┐
-                         │  Always-on Go backend        │
-                         │  (Render / Railway / Fly.io / │
-                         │   Cloud Run / VPS + Docker)  │
-                         │  • in-process scheduler ✔    │
-                         │  • persistent /uploads disk ✔│
-                         └───────────────┬─────────────┘
-                                         │  DATABASE_URL (SSL)
-                                         ▼
-                         ┌─────────────────────────────┐
-                         │  Managed PostgreSQL          │
-                         │  (Neon / Supabase / RDS / …) │
-                         └─────────────────────────────┘
-```
+| Variable | Prod value | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Neon pooled connection, `?sslmode=require` | Postgres connection |
+| `JWT_SECRET` | ≥32 random chars (`openssl rand -base64 48`) | Token signing |
+| `APP_ENV` | `production` | Release mode + **Secure** refresh cookie |
+| `AUTO_MIGRATE` | `false` | **Required** — skip slow AutoMigrate on cold start |
+| `ALLOWED_ORIGINS` | `https://<your-vercel-domain>` | CORS exact origin (credentials) |
+| `BLOB_READ_WRITE_TOKEN` | Vercel Blob token | Persistent image uploads |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | first-run admin (≥12 chars) | Seeded once, never printed |
+| `UPLOAD_DIR` | `./uploads` (ignored when Blob set) | Local-disk fallback |
+| `OPENAI_API_KEY`, `OPENAI_MODEL`, `BRAVE_SEARCH_API_KEY` | optional | AI / discovery |
 
-- **Frontend → Vercel** (static build, SPA rewrites). **READY** (config committed).
-- **Backend → always-on container host** (Dockerfile/Compose provided). The scheduler
-  and uploads then work exactly as in development. **REQUIRES CONFIGURATION** (host + env).
-- **Optional alternative**: Vercel serverless for the Go HTTP API **plus** an external
-  cron (Vercel Cron / GitHub Actions) calling an idempotent `POST /api/v1/admin/reconcile`
-  and external object storage (S3/R2/Blob) for uploads. This is more work and was **not**
-  chosen because it changes the upload path and adds moving parts. Not implemented.
+`VITE_API_BASE_URL` is **left empty** for the single-project deploy.
 
 ---
 
-## 3. Files created / modified
+## 3. Schema migration & the Neon cold-start problem
 
-| File | Change |
-|---|---|
-| `vercel.json` | **new** — builds `frontend/`, serves `frontend/dist`, SPA rewrite `/(.*) → /index.html`. |
-| `.env.example` | **updated** — documents `DATABASE_URL`, `DB_SSLMODE`, `VITE_API_URL`, media-storage note, dev/preview/prod distinctions. Placeholders only. |
-| `frontend/.env.example` | **new** — documents `VITE_API_URL` (empty for local dev). |
-| `DEPLOYMENT.md` | **new** — this guide. |
+`database.Migrate` runs GORM `AutoMigrate`, which issues **hundreds** of
+`information_schema` queries. Against Neon each round-trip is ~200 ms, so a full
+migration takes **minutes** — far beyond Vercel's 30 s function limit. Running it on
+every cold start is therefore not viable.
 
-No application source, routes, models, or migrations were rewritten. `.env` was **not**
-touched or committed. No data was deleted or reset.
+Solution (implemented): `AUTO_MIGRATE` gates migration + admin seeding.
+- **Local / one-time**: run the API once with `AUTO_MIGRATE=true` (the default) against
+  the production `DATABASE_URL` to apply the schema and seed the admin:
+  ```powershell
+  $env:AUTO_MIGRATE='true'; go run ./backend/cmd/server   # stops after first boot; Ctrl+C
+  ```
+- **Vercel**: set `AUTO_MIGRATE=false`. Cold starts then only open a pooled connection
+  (fast) and serve requests.
 
----
-
-## 4. Database requirements & migration status
-
-- **Provider**: any managed PostgreSQL (Neon, Supabase, Amazon RDS, Google Cloud SQL,
-  Render Postgres, Railway). **REQUIRES CONFIGURATION** — none provisioned yet.
-- **Connection**: set a single `DATABASE_URL` (takes precedence), or the `DB_*` parts.
-  SSL is supported via `?sslmode=require` in `DATABASE_URL` or `DB_SSLMODE`.
-  Example: `DATABASE_URL=postgres://u:p@host:5432/db?sslmode=require`
-- **Migrations**: `database.Migrate` runs GORM `AutoMigrate` (additive only — it never
-  drops tables/columns/rows) plus `DROP INDEX IF EXISTS idx_lineups_fixture_id` (drops
-  only a superseded index, no data). **COMPLETED / safe.**
-- **Admin seeding**: `EnsureAdmin` creates the first admin only if none exists; existing
-  admins are preserved.
-- **Data preservation**: no destructive SQL is run. Existing fixtures, players, lineups,
-  honors, sponsors, news are preserved.
-- **Secrets**: credentials live only in the backend host's environment, never in the
-  frontend bundle or Git.
-
-Exact variables: `DATABASE_URL` (preferred) **or** `DB_HOST`,`DB_PORT`,`DB_NAME`,`DB_USER`,
-`DB_PASSWORD`,`DB_SSLMODE`.
+`AutoMigrate` is additive (never drops tables/columns/rows); the only explicit drop is a
+superseded index (`idx_lineups_fixture_id`). No destructive SQL runs at startup.
 
 ---
 
-## 5. Media-storage requirements
+## 4. Authentication (HttpOnly refresh cookie)
 
-- Current: local disk `UPLOAD_DIR` + `r.Static("/uploads")`. Works on an always-on host
-  with a **persistent volume** (Compose already mounts `uploads:`). **READY** on that host.
-- On Vercel serverless this would be lost — **BLOCKED** there.
-- **Recommended**: run the backend on a host with a persistent disk (Render Disk, Railway
-  volume, Fly volume, VPS). Mount it at `UPLOAD_DIR`.
-- **Alternative (external object store)**: Cloudflare R2 / AWS S3 / Vercel Blob. Would
-  require code changes to the upload handler and new env vars (e.g. `S3_BUCKET`,
-  `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, or R2 equivalents). **Not
-  implemented — do not invent keys.** Existing `/uploads/...` URLs keep working as long
-  as the files remain on the persistent disk.
-
----
-
-## 6. Authentication & security status
-
-- Access token **5 min**, refresh **3 days**, rotated on every refresh, **SHA-256 hashed**
-  in DB, **logout revokes** all refresh tokens. **READY** (verified by `go test`).
-- Tokens are **Bearer tokens in the `Authorization` header** (stored in localStorage) —
-  there are **no cookies**, so `Secure`/`HttpOnly`/`SameSite` cookie flags do not apply.
-  Ensure the site is served over **HTTPS** (Vercel provides this automatically).
-- **CORS**: `ALLOWED_ORIGINS` must be set to the exact production frontend origin
-  (comma-separated). Default is `http://localhost:5174`. **REQUIRES CONFIGURATION.**
-- Admin endpoints are protected by `requireAdmin` (role + token type checks).
-- Uploads validate size (≤10 MB) and content type; see `uploadMedia`.
-- No secrets are committed (`.env` is gitignored; repo is not yet a Git repo).
+- Access token **5 min** in the response body → stored in `localStorage` and sent as
+  `Authorization: Bearer …`.
+- Refresh token **3 days** delivered **only** as an HttpOnly, `SameSite=Lax`,
+  `Path=/api/v1` cookie. It is **never** in the response body or `localStorage`.
+- Refresh **rotates** the token (single use); reuse of a rotated token → **401**. Logout
+  revokes all of the user's refresh tokens and clears the cookie.
+- Cookie is `Secure` when `APP_ENV=production` (HTTPS). For local HTTP browser testing of
+  the cookie, set `APP_ENV=development` (curl sends it either way).
+- Frontend sends credentials (`withCredentials: true`) and single-flights refresh.
+- **Verified locally**: login (token only + cookie), refresh (rotated), old-cookie reuse
+  → 401, logout → 204; refresh token absent from `localStorage`.
 
 ---
 
-## 7. Match scheduler compatibility & solution
+## 5. Media uploads (Vercel Blob)
 
-- **Incompatible with Vercel serverless** (no permanent process).
-- **Solution**: run the always-on backend container. `StartScheduler` reconciles on boot
-  and every 10 s. Reconciliation is **idempotent** (guarded `WHERE status=? AND
-  status_manual=false`) and safe under concurrent runs, so restarts/missed ticks are
-  fine — overdue fixtures are reconciled to their correct state on the next tick.
-- Manual overrides (Reopen/Pause/Resume/Complete) set `StatusManual` and are never
-  overwritten. **READY** on an always-on host; **REQUIRES CONFIGURATION** (host).
-
----
-
-## 8. Build & test results
-
-Run these from the repo root (all were executed — see the values reported at handoff):
-
-- `go build ./...` — backend compiles.
-- `go vet ./...` — clean.
-- `go test ./...` — all packages pass (includes lifecycle/overdue/lineup/auth tests).
-- `npm run build` (in `frontend/`) — Vite production build succeeds → `frontend/dist`.
-
-(Do not mark a check passed unless its command was actually run and succeeded.)
+- When `BLOB_READ_WRITE_TOKEN` is set, `uploadMedia` streams the file to Vercel Blob over
+  the REST API (`https://blob.vercel-storage.com`, `x-api-version: 10`) and stores the
+  returned public URL. Function request bodies are capped ~4.5 MB, so the Blob path
+  enforces a 4 MB image limit.
+- `deleteMedia` removes the Blob object (for `http(s)` URLs) in addition to the DB row.
+- Without the token, uploads fall back to local disk (`UPLOAD_DIR`, 10 MB) — only
+  appropriate for an always-on host, **not** Vercel.
+- Existing `/uploads/...` URLs in the DB keep resolving as long as the files remain on
+  disk or are migrated to Blob. (Local QA shows `/uploads/*.jpg` 404s because those files
+  are not on the local disk and no Blob token is set locally — environmental, not a code
+  defect.)
 
 ---
 
-## 9. Remaining blockers
+## 6. Fixture lifecycle without cron or goroutines
 
-- **BLOCKED**: No production PostgreSQL provisioned (need `DATABASE_URL`).
-- **BLOCKED**: No backend host deployed (need an always-on container host + env).
-- **BLOCKED**: No production media storage decision (persistent disk vs object store).
-- **REQUIRES CONFIGURATION**: `ALLOWED_ORIGINS` must list the real frontend origin.
-- **REQUIRES CONFIGURATION**: `VITE_API_URL` in Vercel must point at the backend.
-- **NOT DONE (needs your approval)**: `git init` + first commit + push; Vercel import;
-  actual deploy. The project is **not a Git repository yet**.
+- There is **no** scheduler, **no** Vercel Cron, and **no** background goroutine.
+- Reconciliation runs **per request**: `listFixtures` calls `Reconcile` (for non-`all`
+  queries) before returning, transitioning overdue fixtures to their correct state.
+- `Reconcile` is idempotent (guarded `WHERE status=? AND status_manual=false`), so
+  concurrent or repeated calls are safe. Manual overrides (`StatusManual`) are preserved.
+- The `POST /cron/reconcile` endpoint and `CRON_SECRET` have been removed.
 
 ---
 
-## 10. Step-by-step deployment
+## 7. Build & test results (actually executed)
 
-### A. Provision PostgreSQL (managed)
-1. Create a database (Neon/Supabase/RDS/Render).
-2. Copy the connection string with `?sslmode=require`.
-3. Keep it server-side only.
+From the repo root (env exported from `.env`):
+- `go build ./...` — **passes**.
+- `go vet ./...` — **clean**.
+- `go test ./internal/api/ -run '^TestComputeState$'` — **passes** (pure unit test).
+- `TestRefreshTokenRotation` — **passes** against Neon (auth flow verified end-to-end).
+- `npm run build` (in `frontend/`) — **passes** → `frontend/dist` (399 kB JS / 122 kB CSS).
+- Browser QA (Vite preview + local API): admin login → `/admin/dashboard` redirect,
+  refresh token **not** in `localStorage`, **0** horizontal overflow at 375 px.
 
-### B. Deploy the backend (always-on container)
-1. Push the repo to GitHub (see §C).
-2. On Render/Railway/Fly.io/Cloud Run, create a **Docker** service from `backend/`
-   (Dockerfile at `backend/Dockerfile`; for Cloud Run the image `EXPOSE 8080` and
-   `PORT` env are honored).
-3. Attach a **persistent volume** mounted at `/app/uploads`; set `UPLOAD_DIR=/app/uploads`.
-4. Environment variables:
-   - `APP_ENV=production`
-   - `DATABASE_URL=postgres://…?sslmode=require`
-   - `JWT_SECRET=<48 random bytes, base64>`
-   - `ADMIN_EMAIL`, `ADMIN_PASSWORD` (first-run admin; ≥12 chars)
-   - `ALLOWED_ORIGINS=https://<your-vercel-domain>`
-   - `UPLOAD_DIR=/app/uploads`
-   - `PORT=8080` (Render/Railway set this automatically)
-   - optional `OPENAI_API_KEY`, `OPENAI_MODEL`, `BRAVE_SEARCH_API_KEY`
-5. Confirm `GET https://<backend>/healthz` → `{"status":"ok"}`.
+> The full `go test ./...` suite is **not** run here because most integration tests hit
+> the real Neon database and some use `Unscoped().Delete(...)` (destructive). Running them
+> against production would wipe real data. They must be pointed at a **throwaway** database.
 
-### C. GitHub
+---
+
+## 8. Remaining blockers / required actions
+
+- **BLOCKED**: No production deploy performed (needs your approval + `vercel` login).
+- **BLOCKED / DATA**: The Neon database was previously emptied by integration tests using
+  `Unscoped().Delete(...)` against the real DB. Real data was hard-deleted and is
+  unrecoverable. **Decision needed**: restore from a backup, reseed, or accept an empty
+  DB. Do **not** run the destructive integration tests against production again.
+- **REQUIRES CONFIGURATION**: set `DATABASE_URL`, `JWT_SECRET`, `APP_ENV=production`,
+  `AUTO_MIGRATE=false`, `ALLOWED_ORIGINS`, `BLOB_READ_WRITE_TOKEN`, admin creds in Vercel.
+- **REQUIRES CONFIGURATION (one-time)**: apply the schema with `AUTO_MIGRATE=true` once.
+- **NOT DONE (needs approval)**: `git init` + commit + push; Vercel import; deploy.
+
+---
+
+## 9. Step-by-step deployment
+
+### A. One-time schema + admin (from your machine, against prod DB)
+1. Put the production `DATABASE_URL` in `.env` (and `JWT_SECRET`, `ADMIN_EMAIL`,
+   `ADMIN_PASSWORD`).
+2. `AUTO_MIGRATE=true go run ./backend/cmd/server` → wait for "listening on", then Ctrl+C.
+3. Confirm tables exist and the admin can log in.
+
+### B. Git + GitHub (only with your approval)
 1. `git init` (repo is not yet under Git).
-2. Confirm `.gitignore` excludes `.env`, `node_modules/`, `frontend/dist/`,
-   `backend/uploads/`, `*.log` (already correct). **`.env` is not tracked.**
-3. `git add -A && git commit -m "chore: prepare production deployment"` — **only with
-   your approval**.
-4. Push to GitHub — **only with your approval**.
+2. Confirm `.gitignore` excludes `.env`, `node_modules/`, `frontend/dist/`, `uploads/`,
+   `*.log`.
+3. `git add -A && git commit -m "..."` then push to GitHub.
 
-### D. Deploy the frontend on Vercel
-1. Import the GitHub repo into Vercel.
-2. Framework preset: **Vite** (or leave auto). Root directory: repo root (the committed
-   `vercel.json` handles `frontend/` build + `dist` output).
-3. Add env var **Production** (and Preview if wanted): `VITE_API_URL=https://<backend>/api/v1`.
-4. Deploy. Vercel serves `frontend/dist` with SPA rewrites so `/honors`, `/fixtures`,
-   `/results`, `/squad`, `/admin/*` refresh correctly.
+### C. Vercel (single project)
+1. Import the repo; framework preset **Vite**; **root = repo root** (committed
+   `vercel.json` builds `frontend/`, outputs `frontend/dist`, and routes `/api/v1/*` to
+   the Go function).
+2. Add the Production env vars from §2 (`AUTO_MIGRATE=false`, `APP_ENV=production`, etc.).
+3. Deploy. Vercel serves the SPA + API from one origin over HTTPS.
 
-### E. Connect domain
-1. Add your domain in Vercel; it provides HTTPS.
-2. Update backend `ALLOWED_ORIGINS` to the final `https://` origin and redeploy backend.
-
-### F. Verify (see §9 checklist)
-- Frontend: build, homepage, direct routes/refresh, all modules, admin dashboard, no
-  localhost API calls.
-- Backend: `/healthz`, DB connect, admin login/refresh/logout, public endpoints return
-  real records, admin endpoints reject unauthenticated calls, uploads persist.
-- Match: both lineups load, live clock/status, completed → Results, manual overrides kept,
-  overdue fixtures reconciled.
+### D. Verify
+- `GET https://<domain>/healthz` → `{"status":"ok"}`; DB-backed endpoints return real rows.
+- Admin login → cookie set (HttpOnly, Secure), refresh works, logout clears it.
+- Direct routes/refresh (`/fixtures`, `/admin/...`) resolve via SPA rewrite.
+- Upload an image → Blob URL returned; delete removes it.
+- Overdue fixture becomes live/completed on the next list request; manual overrides kept.
 
 ---
 
-## 11. Local development (unchanged)
+## 10. Local development
 
-- Backend: `cd backend && go run ./cmd/server` (or `docker compose up` from root).
+- Backend: `go run ./backend/cmd/server` (loads `.env`; `AUTO_MIGRATE=true` by default).
 - Frontend: `cd frontend && npm run dev` → http://localhost:5174 (proxies `/api/v1` → :8088).
-- Copy `.env.example` → `.env` and fill local values. `VITE_API_URL` stays empty locally.
+- `vercel dev` also works locally (uses `.env`; set `AUTO_MIGRATE=true` locally).
+- Copy `.env.example` → `.env`; keep `VITE_API_BASE_URL` empty.

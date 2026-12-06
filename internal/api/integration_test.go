@@ -77,6 +77,37 @@ func doJSON(t *testing.T, r *gin.Engine, method, path, token string, body any) (
 	return rec.Code, out
 }
 
+// doJSONCookie is like doJSON but also returns the refresh cookie value parsed
+// from the Set-Cookie header, and can send an existing cookie back on the request.
+func doJSONCookie(t *testing.T, r *gin.Engine, method, path, token, cookie string, body any) (int, map[string]any, string) {
+	t.Helper()
+	var buf bytes.Buffer
+	if body != nil {
+		if err := json.NewEncoder(&buf).Encode(body); err != nil {
+			t.Fatalf("encode body: %v", err)
+		}
+	}
+	req := httptest.NewRequest(method, path, &buf)
+	req.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	if cookie != "" {
+		req.Header.Set("Cookie", refreshCookie+"="+cookie)
+	}
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	out := map[string]any{}
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	issued := ""
+	for _, sc := range rec.Result().Cookies() {
+		if sc.Name == refreshCookie {
+			issued = sc.Value
+		}
+	}
+	return rec.Code, out, issued
+}
+
 func adminToken(t *testing.T, r *gin.Engine, email, password string) string {
 	t.Helper()
 	code, out := doJSON(t, r, http.MethodPost, "/api/v1/auth/login", "", map[string]any{
@@ -165,31 +196,31 @@ func TestScorePersistence(t *testing.T) {
 func TestRefreshTokenRotation(t *testing.T) {
 	r, _, email, password := newIntegrationServer(t)
 
-	code, login := doJSON(t, r, http.MethodPost, "/api/v1/auth/login", "", map[string]any{
+	// Login: the refresh token is delivered ONLY as an HttpOnly cookie.
+	code, login, loginCookie := doJSONCookie(t, r, http.MethodPost, "/api/v1/auth/login", "", "", map[string]any{
 		"email": email, "password": password,
 	})
 	if code != http.StatusOK {
 		t.Fatalf("login = %d (%v)", code, login)
 	}
-	refresh, _ := login["refreshToken"].(string)
-	if refresh == "" {
-		t.Fatal("no refresh token issued")
+	if _, present := login["refreshToken"]; present {
+		t.Fatal("refresh token must not appear in the response body")
+	}
+	if loginCookie == "" {
+		t.Fatal("no refresh cookie issued")
 	}
 
-	code, rotated := doJSON(t, r, http.MethodPost, "/api/v1/auth/refresh", "", map[string]any{
-		"refreshToken": refresh,
-	})
+	// Refresh using the cookie: a new access token + a rotated cookie.
+	code, rotated, rotatedCookie := doJSONCookie(t, r, http.MethodPost, "/api/v1/auth/refresh", "", loginCookie, nil)
 	if code != http.StatusOK {
 		t.Fatalf("refresh = %d (%v)", code, rotated)
 	}
-	if newRefresh, _ := rotated["refreshToken"].(string); newRefresh == "" || newRefresh == refresh {
-		t.Fatal("refresh token was not rotated")
+	if rotatedCookie == "" || rotatedCookie == loginCookie {
+		t.Fatal("refresh cookie was not rotated")
 	}
 
-	// The old refresh token must now be rejected (revoked after rotation).
-	code, _ = doJSON(t, r, http.MethodPost, "/api/v1/auth/refresh", "", map[string]any{
-		"refreshToken": refresh,
-	})
+	// The old refresh cookie must now be rejected (revoked after rotation).
+	code, _, _ = doJSONCookie(t, r, http.MethodPost, "/api/v1/auth/refresh", "", loginCookie, nil)
 	if code != http.StatusUnauthorized {
 		t.Fatalf("reused refresh status = %d, want 401", code)
 	}

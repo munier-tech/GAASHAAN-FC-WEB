@@ -13,7 +13,6 @@ import (
 const (
 	defaultDuration  = 90 // minutes
 	defaultHalfTime  = 15 // minutes
-	reconcileEvery   = 10 * time.Second
 	// DefaultClubTimezone is the IANA zone used for public display when a fixture
 	// has no explicit timezone (legacy fixtures are backfilled to this on migrate).
 	DefaultClubTimezone = "Africa/Mogadishu"
@@ -201,17 +200,4 @@ func fixtureAction(db *gorm.DB, action string) gin.HandlerFunc {
 		db.First(&f, f.ID)
 		c.JSON(http.StatusOK, gin.H{"data": f})
 	}
-}
-
-// StartScheduler reconciles immediately (covering restarts and missed ticks) and
-// then reconciles periodically, independently of any browser activity.
-func StartScheduler(db *gorm.DB) {
-	Reconcile(db)
-	go func() {
-		ticker := time.NewTicker(reconcileEvery)
-		defer ticker.Stop()
-		for range ticker.C {
-			Reconcile(db)
-		}
-	}()
 }

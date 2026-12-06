@@ -1,14 +1,19 @@
 import axios from 'axios';
 
-const baseURL = import.meta.env.VITE_API_URL || '/api/v1';
+// Single source of truth for the API base URL.
+// - Production (Vercel): set VITE_API_BASE_URL to the full backend base, e.g.
+//   https://gaashaan-api.onrender.com/api/v1
+// - Local dev/preview: leave it empty so the relative "/api/v1" is proxied by Vite.
+// VITE_API_URL is still honoured as a legacy fallback.
+const baseURL = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || '/api/v1';
 
 const api = axios.create({
   baseURL,
   timeout: 8000,
+  withCredentials: true, // send the HttpOnly refresh cookie on same-origin requests
 });
 
 let authToken = '';
-let refreshToken = '';
 let refreshHandler = null;
 let logoutHandler = null;
 let refreshPromise = null;
@@ -26,20 +31,15 @@ export function setAuthToken(token) {
   authToken = token || '';
 }
 
-export function setRefreshToken(token) {
-  refreshToken = token || '';
-}
-
-// Single-flight refresh: concurrent 401s share one refresh operation.
+// Single-flight refresh: concurrent 401s share one refresh operation. The refresh
+// token is read from the HttpOnly cookie by the backend (credentials included).
 function refreshAccessToken() {
-  if (!refreshToken) return Promise.reject(new Error('no refresh token'));
   if (!refreshPromise) {
     refreshPromise = axios
-      .post(`${baseURL}/auth/refresh`, { refreshToken })
+      .post(`${baseURL}/auth/refresh`, {}, { withCredentials: true })
       .then(({ data }) => {
         authToken = data.token;
-        refreshToken = data.refreshToken;
-        if (refreshHandler) refreshHandler(data.token, data.refreshToken);
+        if (refreshHandler) refreshHandler(data.token);
         return data.token;
       })
       .finally(() => { refreshPromise = null; });
@@ -62,7 +62,6 @@ api.interceptors.response.use(
       response?.status === 401 &&
       config &&
       !config._retry &&
-      refreshToken &&
       !isAuthEndpoint
     ) {
       config._retry = true;
@@ -72,7 +71,6 @@ api.interceptors.response.use(
         return api(config);
       } catch (refreshError) {
         authToken = '';
-        refreshToken = '';
         if (logoutHandler) logoutHandler();
         return Promise.reject(refreshError);
       }

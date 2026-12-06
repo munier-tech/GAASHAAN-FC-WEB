@@ -55,18 +55,19 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := database.Migrate(db); err != nil {
-		log.Fatal(err)
-	}
-	if err := database.EnsureAdmin(db, cfg.AdminEmail, cfg.AdminPassword); err != nil {
-		log.Fatal(err)
+	if cfg.AutoMigrate {
+		if err := database.Migrate(db); err != nil {
+			log.Fatal(err)
+		}
+		if err := database.EnsureAdmin(db, cfg.AdminEmail, cfg.AdminPassword); err != nil {
+			log.Fatal(err)
+		}
 	}
 
 	r := gin.New()
 	r.Use(gin.Logger(), gin.Recovery(), cors(cfg.AllowedOrigins))
 	r.GET("/healthz", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
 	api.Register(r, db, cfg.JWTSecret, cfg.UploadDir, cfg.OpenAIAPIKey, cfg.OpenAIModel)
-	api.StartScheduler(db)
 
 	server := &http.Server{Addr: ":" + cfg.Port, Handler: r, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
 	log.Printf("Gaashaan API listening on :%s", cfg.Port)

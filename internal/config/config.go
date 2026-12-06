@@ -11,6 +11,7 @@ import (
 type Config struct {
 	Port, Environment, DatabaseURL, JWTSecret, AdminEmail, AdminPassword, AllowedOrigins, UploadDir string
 	OpenAIAPIKey, OpenAIModel                                                                       string
+	AutoMigrate                                                                                     bool
 }
 
 func Load() (Config, error) {
@@ -24,6 +25,12 @@ func Load() (Config, error) {
 		AdminEmail: os.Getenv("ADMIN_EMAIL"), AdminPassword: os.Getenv("ADMIN_PASSWORD"),
 		AllowedOrigins: env("ALLOWED_ORIGINS", "http://localhost:5174"), UploadDir: env("UPLOAD_DIR", "./uploads"),
 		OpenAIAPIKey: os.Getenv("OPENAI_API_KEY"), OpenAIModel: env("OPENAI_MODEL", "gpt-4o-mini"),
+		// AutoMigrate runs the (slow, information_schema-heavy) schema sync and
+		// admin seeding. It defaults on for local/dev but MUST be disabled on
+		// serverless (AUTO_MIGRATE=false) where a cold start cannot afford the
+		// many round-trips AutoMigrate makes against Neon; the schema is applied
+		// once out-of-band instead.
+		AutoMigrate: env("AUTO_MIGRATE", "true") != "false",
 	}
 	if c.DatabaseURL == "" || len(c.JWTSecret) < 32 {
 		return c, errors.New("DATABASE_URL and a JWT_SECRET of at least 32 characters are required")
