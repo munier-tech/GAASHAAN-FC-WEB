@@ -531,6 +531,9 @@ const Somali = {
   'Loading messages…': 'Waa la soo rarayaa qolaha…',
   'Message Details': 'Faahfaahinta Qolka',
   'Reply': 'Jawaab',
+  'Sender unavailable': 'Soo wadey lama helin',
+  'Email unavailable': 'Iimayl lama helin',
+  'No subject': 'Mauqul lama helin',
 
   // ---- lineup editor ----
   'lineup and formation': 'safka ciyaartoyda iyo qaab-ciyaareedka',

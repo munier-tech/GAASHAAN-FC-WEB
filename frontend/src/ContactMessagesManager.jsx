@@ -179,12 +179,12 @@ export default function ContactMessagesManager({ unreadCount = 0 }) {
                     onClick={() => openMessage(m)}
                   >
                     <td className="px-4 py-3 min-w-0 break-words overflow-wrap:anywhere text-sm text-zinc-800 dark:text-zinc-200">
-                      <div className="font-medium">{m.Name}</div>
+                      <div className="font-medium">{m.Name || t('Sender unavailable')}</div>
                     </td>
                     <td className="px-4 py-3 min-w-0 break-words overflow-wrap:anywhere text-sm text-zinc-600 dark:text-zinc-400">
-                      <a href={`mailto:${m.Email}`} className="hover:underline hover:text-lime-600 dark:hover:text-lime-400 break-all">{m.Email}</a>
+                      <a href={`mailto:${m.Email || ''}`} className="hover:underline hover:text-lime-600 dark:hover:text-lime-400 break-all">{m.Email || t('Email unavailable')}</a>
                     </td>
-                    <td className="px-4 py-3 min-w-0 break-words overflow-wrap:anywhere text-sm text-zinc-800 dark:text-zinc-200">{m.Subject}</td>
+                    <td className="px-4 py-3 min-w-0 break-words overflow-wrap:anywhere text-sm text-zinc-800 dark:text-zinc-200">{m.Subject || t('No subject')}</td>
                     <td className="px-4 py-3 text-sm text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
                       {m.CreatedAt ? new Date(m.CreatedAt).toLocaleString() : t('Date unavailable')}
                     </td>
