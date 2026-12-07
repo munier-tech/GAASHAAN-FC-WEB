@@ -516,6 +516,22 @@ const Somali = {
   'Could not delete this image.': 'Sawirkan lama tirtiri karin.',
   'Date unavailable': 'Taariikh lama hayo',
 
+  // ---- contact messages (admin) ----
+  'Contact Messages': 'Qolaha Xiriirka',
+  'Sender': 'Soo wadey',
+  'All messages': 'Qolaha dhammaad',
+  'No messages yet': 'Qolamo lama helin',
+  'No matching messages': 'Lama helin qolamo ku habboon',
+  'Submitted messages will appear here.': 'Qolamo ku soo noqdayn halkan ayay ku noqonaan.',
+  'message': 'qol',
+  'messages': 'qolamo',
+  'Mark read': 'Marka la xaqiijin',
+  'Mark unread': 'Marka la isxaqiijin',
+  'Delete message': 'Tirtiir qolka',
+  'Loading messages…': 'Waa la soo rarayaa qolaha…',
+  'Message Details': 'Faahfaahinta Qolka',
+  'Reply': 'Jawaab',
+
   // ---- lineup editor ----
   'lineup and formation': 'safka ciyaartoyda iyo qaab-ciyaareedka',
   'manual opponent names': 'magacyada gacanta loogu qoray ciyaartoyda kooxda kale',

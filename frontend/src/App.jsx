@@ -13,6 +13,7 @@ import { useTranslation, getActiveLocale } from './i18n';
 import LanguageSwitcher from './LanguageSwitcher';
 import AdminManager from './AdminManager';
 import ClubSettingsManager from './ClubSettingsManager';
+import ContactMessagesManager from './ContactMessagesManager';
 import MediaLibrary from './MediaLibrary';
 
 /* =====================================================================
@@ -2106,6 +2107,7 @@ const adminModules = [
   { name: 'Honors to classify', Icon: Shield },
   { name: 'Media library', Icon: ImageIcon },
   { name: 'Transfers', Icon: Repeat },
+  { name: 'Contact Messages', Icon: Mail },
 ];
 const editableModules = { Players: 'players', 'Manage Fixtures': 'fixtures', 'Manage Results': 'results', News: 'news', Transfers: 'transfers', 'Club history': 'history', Sponsors: 'sponsors', 'Award Winners': 'honors', 'Club Achievements': 'honors', 'Honors to classify': 'honors' };
 const honorAdminRecordTypes = {
@@ -2120,6 +2122,7 @@ function AdminDashboard({ theme, toggle }) {
   const navigate = useNavigate();
   const [activeModule, setActiveModule] = useState('Players');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const playersQ = useFetch('/players');
   const fixturesQ = useFetch('/fixtures?status=upcoming');
   const newsQ = useFetch('/news');
@@ -2128,6 +2131,20 @@ function AdminDashboard({ theme, toggle }) {
     if (!token) navigate('/admin/login', { replace: true });
     else setAuthToken(token);
   }, [token, navigate]);
+
+  useEffect(() => {
+    let active = true;
+    async function refreshUnread() {
+      if (!token) return;
+      try {
+        const { data } = await api.get('/admin/contact-messages/unread-count');
+        if (active) setUnreadCount(typeof data?.data === 'number' ? data.data : 0);
+      } catch { /* ignore */ }
+    }
+    refreshUnread();
+    const interval = window.setInterval(refreshUnread, 60000);
+    return () => { active = false; window.clearInterval(interval); };
+  }, [token]);
 
   if (!token) return null;
   // Await the server-side revocation before clearing the local token, otherwise
@@ -2196,18 +2213,26 @@ function AdminDashboard({ theme, toggle }) {
             </button>
           </div>
           <ul className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
-            {adminModules.map(({ name, Icon }) => (
-              <li key={name} className="shrink-0">
-                <button
-                  type="button"
-                  aria-current={activeModule === name ? 'page' : undefined}
-                  onClick={() => openModule(name)}
-                  className={`flex w-full items-center gap-2.5 whitespace-normal rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition ${FOCUS} ${activeModule === name ? 'bg-lime-400 text-zinc-950' : `${T.body} hover:bg-zinc-100 dark:hover:bg-zinc-800`}`}
-                >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{t(name)}</span>
-                </button>
-              </li>
-            ))}
+            {adminModules.map(({ name, Icon }) => {
+                const isContactMessages = name === 'Contact Messages';
+                const badge = isContactMessages && unreadCount > 0 ? (
+                  <span className="inline-flex items-center justify-center h-6 w-6 shrink-0 rounded-full bg-lime-400 text-zinc-950 text-[10px] font-bold">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                ) : null;
+                return (
+                  <li key={name} className="shrink-0">
+                    <button
+                      type="button"
+                      aria-current={activeModule === name ? 'page' : undefined}
+                      onClick={() => openModule(name)}
+                      className={`flex w-full items-center gap-2.5 whitespace-normal rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition ${FOCUS} ${activeModule === name ? 'bg-lime-400 text-zinc-950' : `${T.body} hover:bg-zinc-100 dark:hover:bg-zinc-800`}`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{t(name)}</span>{badge}
+                    </button>
+                  </li>
+                );
+              })}
           </ul>
         </nav>
 
@@ -2232,8 +2257,9 @@ function AdminDashboard({ theme, toggle }) {
           <div className="min-w-0">
             {activeModule === 'Club settings' ? <ClubSettingsManager />
               : activeModule === 'Media library' ? <MediaLibrary />
-                : editableModules[activeModule] ? <AdminManager key={activeModule} entity={editableModules[activeModule]} recordType={honorAdminRecordTypes[activeModule]} />
-                  : (
+                : activeModule === 'Contact Messages' ? <ContactMessagesManager unreadCount={unreadCount} />
+                  : editableModules[activeModule] ? <AdminManager key={activeModule} entity={editableModules[activeModule]} recordType={honorAdminRecordTypes[activeModule]} />
+                    : (
                     <div className={`${T.card} p-10 text-center`}>
                       <h2 className={`text-3xl font-bold uppercase ${T.heading}`} style={DISPLAY}>{t(activeModule)}</h2>
                       <p className={`mt-2 text-sm ${T.muted}`}>{t('This module is not available yet.')}</p>

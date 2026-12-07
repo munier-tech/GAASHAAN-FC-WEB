@@ -173,6 +173,83 @@ func submitContact(db *gorm.DB) gin.HandlerFunc {
 	}
 }
 
+// listContactMessages returns paginated contact messages for administrators.
+// Supports search (sender, email, subject) and read-status filtering.
+func listContactMessages(db *gorm.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		p, n := page(c)
+		q := db.Model(&models.ContactMessage{})
+
+		if s := strings.TrimSpace(c.Query("search")); s != "" {
+			like := "%" + s + "%"
+			q = q.Where("name ILIKE ? OR email ILIKE ? OR subject ILIKE ?", like, like, like)
+		}
+
+		switch c.Query("read") {
+		case "true":
+			q = q.Where("read = ?", true)
+		case "false":
+			q = q.Where("read = ?", false)
+		}
+
+		var total int64
+		q.Count(&total)
+
+		var rows []models.ContactMessage
+		q.Order("created_at DESC").Offset((p - 1) * n).Limit(n).Find(&rows)
+
+		c.JSON(http.StatusOK, gin.H{"data": rows, "page": p, "limit": n, "total": total})
+	}
+}
+
+// getContactMessage returns a single contact message by ID.
+func getContactMessage(db *gorm.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var v models.ContactMessage
+		if db.First(&v, c.Param("id")).Error != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "message not found"})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"data": v})
+	}
+}
+
+// markContactMessageRead toggles the read status of a contact message.
+func markContactMessageRead(db *gorm.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var v models.ContactMessage
+		if db.First(&v, c.Param("id")).Error != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "message not found"})
+			return
+		}
+
+		var payload struct {
+			Read *bool `json:"read"`
+		}
+		if c.ShouldBindJSON(&payload) != nil || payload.Read == nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "read field is required"})
+			return
+		}
+
+		v.Read = *payload.Read
+		if err := db.Save(&v).Error; err != nil {
+			log.Printf("markContactMessageRead: database write failed: %v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not update message"})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"data": v})
+	}
+}
+
+// unreadContactMessageCount returns the number of unread messages.
+func unreadContactMessageCount(db *gorm.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var count int64
+		db.Model(&models.ContactMessage{}).Where("read = ?", false).Count(&count)
+		c.JSON(http.StatusOK, gin.H{"data": count})
+	}
+}
+
 // CORS returns a Gin middleware that allows only the configured exact origins,
 // with credentials, and short-circuits preflight OPTIONS requests.
 func CORS(origins string) gin.HandlerFunc {
@@ -234,6 +311,11 @@ func Register(r *gin.Engine, db *gorm.DB, secret, uploadDir, openAIAPIKey, openA
 	admin.POST("/players", savePlayer(db))
 	admin.PATCH("/players/:id", savePlayer(db))
 	admin.DELETE("/players/:id", deleteModel[models.Player](db))
+	admin.GET("/contact-messages", listContactMessages(db))
+	admin.GET("/contact-messages/:id", getContactMessage(db))
+	admin.PATCH("/contact-messages/:id/read", markContactMessageRead(db))
+	admin.DELETE("/contact-messages/:id", deleteModel[models.ContactMessage](db))
+	admin.GET("/contact-messages/unread-count", unreadContactMessageCount(db))
 	admin.GET("/fixtures", listFixtures(db, true))
 	admin.POST("/fixtures", saveFixture(db))
 	admin.PATCH("/fixtures/:id", saveFixture(db))
