@@ -1115,8 +1115,8 @@ func save[T any](c *gin.Context, db *gorm.DB, v *T) {
 		sqlState := ""
 		if errors.As(err, &pgErr) {
 			sqlState = pgErr.Code
-			log.Printf("save: database write failed (sqlstate=%s column=%s table=%s detail=%s): %s",
-				pgErr.Code, pgErr.ColumnName, pgErr.TableName, pgErr.Detail, pgErr.Message)
+			log.Printf("save: database write failed (sqlstate=%s constraint=%s column=%s table=%s detail=%s): %s",
+				pgErr.Code, pgErr.ConstraintName, pgErr.ColumnName, pgErr.TableName, pgErr.Detail, pgErr.Message)
 		} else {
 			// Fallback: scan the error message for a PostgreSQL SQLSTATE (e.g. "23505").
 			log.Printf("save: database write failed (untyped error): %v", err)
