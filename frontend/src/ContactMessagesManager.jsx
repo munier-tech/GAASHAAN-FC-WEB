@@ -66,7 +66,7 @@ export default function ContactMessagesManager({ unreadCount = 0 }) {
   async function openMessage(m) {
     setSelected(m);
     setModalOpen(true);
-    if (!m.Read) {
+    if (!m.read) {
       try {
         await api.patch(`/admin/contact-messages/${m.id}/read`, { read: true });
         await fetchMessages();
@@ -175,33 +175,33 @@ export default function ContactMessagesManager({ unreadCount = 0 }) {
                 messages.map((m) => (
                   <tr
                     key={m.id}
-                    className={`transition hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer ${!m.Read ? 'bg-lime-50 dark:bg-lime-950/10 border-l-4 border-l-lime-400' : ''}`}
+                    className={`transition hover:bg-zinc-50 dark:hover:bg-zinc-800/50 cursor-pointer ${!m.read ? 'bg-lime-50 dark:bg-lime-950/10 border-l-4 border-l-lime-400' : ''}`}
                     onClick={() => openMessage(m)}
                   >
                     <td className="px-4 py-3 min-w-0 break-words overflow-wrap:anywhere text-sm text-zinc-800 dark:text-zinc-200">
-                      <div className="font-medium">{m.Name || t('Sender unavailable')}</div>
+                      <div className="font-medium">{m.name || t('Sender unavailable')}</div>
                     </td>
                     <td className="px-4 py-3 min-w-0 break-words overflow-wrap:anywhere text-sm text-zinc-600 dark:text-zinc-400">
-                      <a href={`mailto:${m.Email || ''}`} className="hover:underline hover:text-lime-600 dark:hover:text-lime-400 break-all">{m.Email || t('Email unavailable')}</a>
+                      <a href={`mailto:${m.email || ''}`} className="hover:underline hover:text-lime-600 dark:hover:text-lime-400 break-all">{m.email || t('Email unavailable')}</a>
                     </td>
-                    <td className="px-4 py-3 min-w-0 break-words overflow-wrap:anywhere text-sm text-zinc-800 dark:text-zinc-200">{m.Subject || t('No subject')}</td>
+                    <td className="px-4 py-3 min-w-0 break-words overflow-wrap:anywhere text-sm text-zinc-800 dark:text-zinc-200">{m.subject || t('No subject')}</td>
                     <td className="px-4 py-3 text-sm text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
-                      {m.CreatedAt ? new Date(m.CreatedAt).toLocaleString() : t('Date unavailable')}
+                      {m.createdAt ? new Date(m.createdAt).toLocaleString() : t('Date unavailable')}
                     </td>
                     <td className="px-4 py-3">
-                      <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${m.Read ? 'bg-lime-100 text-lime-800 dark:bg-lime-400/15 dark:text-lime-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'}`}>
-                        {m.Read ? t('Read') : t('Unread')}
+                      <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${m.read ? 'bg-lime-100 text-lime-800 dark:bg-lime-400/15 dark:text-lime-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'}`}>
+                        {m.read ? t('Read') : t('Unread')}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right min-w-0">
                       <div className="flex items-center justify-end gap-2">
                         <button
                           type="button"
-                          onClick={(e) => { e.stopPropagation(); toggleRead(m.id, m.Read); }}
-                          aria-label={m.Read ? t('Mark unread') : t('Mark read')}
-                          className={`rounded-lg p-1.5 transition ${m.Read ? 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white' : 'text-lime-600 hover:bg-lime-100 hover:text-lime-800 dark:text-lime-400 dark:hover:bg-lime-900/30 dark:hover:text-lime-300'}`}
+                          onClick={(e) => { e.stopPropagation(); toggleRead(m.id, m.read); }}
+                          aria-label={m.read ? t('Mark unread') : t('Mark read')}
+                          className={`rounded-lg p-1.5 transition ${m.read ? 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white' : 'text-lime-600 hover:bg-lime-100 hover:text-lime-800 dark:text-lime-400 dark:hover:bg-lime-900/30 dark:hover:text-lime-300'}`}
                         >
-                          {m.Read ? t('Unread') : t('Read')}
+                          {m.read ? t('Unread') : t('Read')}
                         </button>
                         <button
                           type="button"
@@ -268,44 +268,44 @@ export default function ContactMessagesManager({ unreadCount = 0 }) {
             <div className="space-y-4">
               <div>
                 <p className="text-sm font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">{t('Sender')}</p>
-                <p className="text-base font-medium text-zinc-900 dark:text-zinc-100 break-words">{selected.Name}</p>
+                <p className="text-base font-medium text-zinc-900 dark:text-zinc-100 break-words">{selected.name}</p>
               </div>
               <div>
                 <p className="text-sm font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">{t('Email')}</p>
-                <a href={`mailto:${selected.Email}`} className="text-base font-medium text-lime-600 dark:text-lime-400 hover:underline break-all">{selected.Email}</a>
+                <a href={`mailto:${selected.email}`} className="text-base font-medium text-lime-600 dark:text-lime-400 hover:underline break-all">{selected.email}</a>
               </div>
               <div>
                 <p className="text-sm font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">{t('Subject')}</p>
-                <p className="text-base font-medium text-zinc-900 dark:text-zinc-100 break-words">{selected.Subject}</p>
+                <p className="text-base font-medium text-zinc-900 dark:text-zinc-100 break-words">{selected.subject}</p>
               </div>
               <div>
                 <p className="text-sm font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">{t('Date')}</p>
                 <p className="text-base text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
-                  {selected.CreatedAt ? new Date(selected.CreatedAt).toLocaleString() : t('Date unavailable')}
+                  {selected.createdAt ? new Date(selected.createdAt).toLocaleString() : t('Date unavailable')}
                 </p>
               </div>
               <div>
                 <p className="text-sm font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">{t('Status')}</p>
-                <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${selected.Read ? 'bg-lime-100 text-lime-800 dark:bg-lime-400/15 dark:text-lime-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'}`}>
-                  {selected.Read ? t('Read') : t('Unread')}
+                <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${selected.read ? 'bg-lime-100 text-lime-800 dark:bg-lime-400/15 dark:text-lime-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'}`}>
+                  {selected.read ? t('Read') : t('Unread')}
                 </span>
               </div>
               <div>
                 <p className="text-sm font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">{t('Message')}</p>
-                <p className="text-base text-zinc-700 dark:text-zinc-300 break-words whitespace-pre-line">{selected.Message}</p>
+                <p className="text-base text-zinc-700 dark:text-zinc-300 break-words whitespace-pre-line">{selected.message}</p>
               </div>
 
               <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
                 <button
                   type="button"
-                  onClick={() => { toggleRead(selected.id, selected.Read); setSelected(null); setModalOpen(false); }}
-                  className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition ${selected.Read ? 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700' : 'bg-lime-600 text-white hover:bg-lime-700 dark:bg-lime-600 dark:hover:bg-lime-700'}`}
+                  onClick={() => { toggleRead(selected.id, selected.read); setSelected(null); setModalOpen(false); }}
+                  className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition ${selected.read ? 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700' : 'bg-lime-600 text-white hover:bg-lime-700 dark:bg-lime-600 dark:hover:bg-lime-700'}`}
                 >
-                  {selected.Read ? t('Mark unread') : t('Mark read')}
+                  {selected.read ? t('Mark unread') : t('Mark read')}
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setModalOpen(false); window.location.href = `mailto:${selected.Email}`; }}
+                  onClick={() => { setModalOpen(false); window.location.href = `mailto:${selected.email}`; }}
                   className="inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
                 >
                   <Mail className="h-4 w-4" aria-hidden="true" /> {t('Reply')}
