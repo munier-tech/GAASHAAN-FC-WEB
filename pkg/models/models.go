@@ -277,3 +277,16 @@ type AuditLog struct {
 }
 
 type AdminActivityLog = AuditLog
+
+// ContactMessage is a visitor-submitted enquiry from the public Contact Us page.
+// Messages are stored but never auto-published; administrators review them via
+// the club dashboard (no admin listing endpoint is added in this change).
+type ContactMessage struct {
+	BaseModel
+	Name      string `json:"name" gorm:"size:160;not null"`
+	Email     string `json:"email" gorm:"size:254;not null;index"`
+	Subject   string `json:"subject" gorm:"size:200;not null"`
+	Message   string `json:"message" gorm:"type:text;not null"`
+	Read      bool   `json:"read" gorm:"index;default:false"`
+	IPAddress string `json:"-" gorm:"size:45"` // server-side diagnostics only, never returned to clients
+}

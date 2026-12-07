@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"gaashaan/backend/pkg/models"
@@ -51,6 +52,124 @@ func HealthHandler(db *gorm.DB) gin.HandlerFunc {
 			"database": map[bool]string{true: "up", false: "down"}[dbUp],
 			"environment": env,
 		})
+	}
+}
+
+// contactRateLimiter is a small in-memory, IP-keyed rate limiter for the public
+// contact form. It is intentionally simple: one slot per IP, refilling over
+// time. It is never used to block legitimate reads, only to throttle form POSTs.
+type contactRateLimiter struct {
+	mu   sync.Mutex
+	slots map[string]*contactSlot
+}
+
+type contactSlot struct {
+	remaining int
+	last      time.Time
+}
+
+var contactLimiter = contactRateLimiter{slots: make(map[string]*contactSlot)}
+
+const contactRateLimit = 5 // submissions per hour per IP
+
+func (r *contactRateLimiter) allow(ip string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	now := time.Now()
+	slot, ok := r.slots[ip]
+	if !ok || now.Sub(slot.last) >= time.Hour {
+		r.slots[ip] = &contactSlot{remaining: contactRateLimit - 1, last: now}
+		return true
+	}
+	if slot.remaining <= 0 {
+		return false
+	}
+	slot.remaining--
+	return true
+}
+
+// contactRateLimitMiddleware rejects POSTs that exceed the per-IP rate limit.
+func contactRateLimitMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if c.Request.Method != http.MethodPost {
+			c.Next()
+			return
+		}
+		ip := c.ClientIP()
+		if ip == "" {
+			ip = "unknown"
+		}
+		if !contactLimiter.allow(ip) {
+			c.JSON(http.StatusTooManyRequests, gin.H{"error": "too many messages; please try again later"})
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
+}
+
+// submitContact handles public Contact Us form submissions. It validates the
+// payload, stores the message in Neon, and returns a success confirmation.
+// The message content is never echoed back to the client beyond an acknowledgement.
+func submitContact(db *gorm.DB) gin.HandlerFunc {
+	type contactPayload struct {
+		Name    string `json:"name"`
+		Email   string `json:"email"`
+		Subject string `json:"subject"`
+		Message string `json:"message"`
+	}
+	return func(c *gin.Context) {
+		var p contactPayload
+		if err := c.ShouldBindJSON(&p); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+			return
+		}
+		name := strings.TrimSpace(p.Name)
+		email := strings.TrimSpace(p.Email)
+		subject := strings.TrimSpace(p.Subject)
+		message := strings.TrimSpace(p.Message)
+
+		if name == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "name is required"})
+			return
+		}
+		if _, err := mail.ParseAddress(email); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "a valid email address is required"})
+			return
+		}
+		if subject == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "subject is required"})
+			return
+		}
+		if message == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "message is required"})
+			return
+		}
+		if len(subject) > 200 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "subject is too long"})
+			return
+		}
+		if len(message) > 5000 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "message is too long"})
+			return
+		}
+
+		row := models.ContactMessage{
+			Name:      name,
+			Email:     email,
+			Subject:   subject,
+			Message:   message,
+			IPAddress: c.ClientIP(),
+		}
+		if row.IPAddress == "" {
+			row.IPAddress = "unknown"
+		}
+		if err := db.Create(&row).Error; err != nil {
+			log.Printf("submitContact: database write failed: %v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not save your message"})
+			return
+		}
+		c.JSON(http.StatusCreated, gin.H{"message": "thank you — your message has been received"})
 	}
 }
 
@@ -109,6 +228,7 @@ func Register(r *gin.Engine, db *gorm.DB, secret, uploadDir, openAIAPIKey, openA
 	public.GET("/fixtures/:id/lineup", publicLineup(db))
 	public.GET("/honors", listHonors(db, false))
 	public.GET("/honors/:id", getHonor(db))
+	public.POST("/contact", contactRateLimitMiddleware(), submitContact(db))
 	admin := v1.Group("/admin", requireAdmin(secret))
 	admin.GET("/players", listPlayers(db, true))
 	admin.POST("/players", savePlayer(db))

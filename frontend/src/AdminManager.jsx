@@ -22,7 +22,7 @@ const collections = {
     fields: [
       ['homeTeam', 'Home team', 'text', true], ['homeCrestUrl', 'Home crest', 'media'], ['awayTeam', 'Away team', 'text', true], ['awayCrestUrl', 'Away crest', 'media'],
       ['kickoff', 'Match date & kickoff time', 'datetime-local', true], ['endsAt', 'Match end date & time', 'datetime-local'],
-      ['timezone', 'Time zone', 'select', false, TIMEZONES], ['venue', 'Venue', 'text'], ['competition', 'Competition', 'text'], ['status', 'Status', 'select', true, ['completed']],
+      ['timezone', 'Time zone', 'select', false, TIMEZONES], ['venue', 'Venue', 'text'], ['competition', 'Competition', 'text'], ['posterUrl', 'Match poster', 'media'], ['status', 'Status', 'select', true, ['completed']],
       ['homeScore', 'Home score', 'number', true], ['awayScore', 'Away score', 'number', true], ['published', 'Published', 'checkbox'],
     ],
   },
@@ -104,9 +104,9 @@ function withID(endpoint, id) {
   return q === -1 ? `${endpoint}/${id}` : `${endpoint.slice(0, q)}/${id}${endpoint.slice(q)}`;
 }
 
-function displayValue(value) {
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (value == null || value === '') return '—';
+function displayValue(value, t) {
+  if (typeof value === 'boolean') return value ? t('Yes') : t('No');
+  if (value == null || value === '') return t('—');
   if (typeof value === 'string' && value.includes('T')) return new Date(value).toLocaleString();
   return String(value);
 }
@@ -595,10 +595,10 @@ export default function AdminManager({ entity, recordType = '' }) {
                       if (typeof val === 'string' && /^(https?:\/\/|\/uploads\/)/.test(val) && /(image|photo|logo|certificate|crest|poster)/i.test(column)) {
                         return <td key={column} className={tdCls}><img src={resolveMediaURL(val)} alt="" loading="lazy" onError={handleMediaError} className="h-10 w-10 rounded object-cover ring-1 ring-black/10 dark:ring-white/10" /></td>;
                       }
-                      return <td key={column} className={tdCls}>{displayValue(val)}</td>;
+                      return <td key={column} className={tdCls}>{displayValue(val, t)}</td>;
                     })}
-                    <td className="min-w-0 px-4 py-3 text-right">
-                      <div className="flex justify-end gap-2">
+                    <td className="min-w-0 px-4 py-3">
+                      <div className="flex flex-wrap justify-end gap-2">
                         {(entity === 'fixtures' || entity === 'results') && !row.endsAt && (
                           <span
                             title={t('This fixture has no configured end time — add one so the lifecycle can complete it automatically.')}

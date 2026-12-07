@@ -1617,28 +1617,84 @@ function AboutPage() {
 function ContactPage() {
   const settings = useSiteStore((s) => s.clubSettings);
   const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [formNotice, setFormNotice] = useState('');
+  const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
+
   const channels = [
     settings?.contactEmail && { Icon: Mail, label: t('Email'), value: settings.contactEmail, href: `mailto:${settings.contactEmail}` },
     settings?.contactPhone && { Icon: Phone, label: t('Phone'), value: settings.contactPhone, href: `tel:${settings.contactPhone}` },
     settings?.address && { Icon: MapPin, label: t('Address'), value: settings.address },
   ].filter(Boolean);
+
+  async function submitContact(event) {
+    event.preventDefault();
+    setFormError(''); setFormNotice('');
+    const trimmed = { name: form.name.trim(), email: form.email.trim(), subject: form.subject.trim(), message: form.message.trim() };
+    if (!trimmed.name) { setFormError(t('Name is required.')); return; }
+    if (!trimmed.email.includes('@')) { setFormError(t('A valid email address is required.')); return; }
+    if (!trimmed.subject) { setFormError(t('Subject is required.')); return; }
+    if (!trimmed.message) { setFormError(t('Message is required.')); return; }
+    if (trimmed.subject.length > 200) { setFormError(t('Subject is too long.')); return; }
+    if (trimmed.message.length > 5000) { setFormError(t('Message is too long.')); return; }
+
+    setBusy(true);
+    try {
+      const { data } = await api.post('/contact', trimmed);
+      setFormNotice(data?.message || t('Thank you — your message has been received.'));
+      setForm({ name: '', email: '', subject: '', message: '' });
+    } catch (error) {
+      setFormError(error.response?.data?.error || t('Could not send your message. Please try again.'));
+    } finally { setBusy(false); }
+  }
+
   return (
     <>
       <PageHeader title={t('Contact')} description={settings?.contactPublished ? settings?.contactIntro?.trim() : undefined} crumbs={[{ label: t('Home'), to: '/' }, { label: t('Contact') }]} />
       <PageSection width="max-w-4xl">
-        {settings?.contactPublished ? (
-          channels.length > 0 ? (
-            <div className="grid gap-4 sm:grid-cols-3">
-              {channels.map(({ Icon, label, value, href }) => (
-                <div key={label} className={`${T.card} p-6`}>
-                  <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-lime-400 text-zinc-950"><Icon className="h-5 w-5" aria-hidden="true" /></span>
-                  <p className={`mt-4 text-sm font-semibold ${T.muted}`}>{label}</p>
-                  {href ? <a href={href} className={`mt-1 block break-words text-base font-bold hover:text-lime-700 dark:hover:text-lime-400 ${T.heading}`}>{value}</a> : <b className={`mt-1 block text-base ${T.heading}`}>{value}</b>}
-                </div>
-              ))}
+        {settings?.contactPublished && channels.length > 0 ? (
+          <>
+            {channels.length > 0 ? (
+              <div className="grid gap-4 sm:grid-cols-3">
+                {channels.map(({ Icon, label, value, href }) => (
+                  <div key={label} className={`${T.card} p-6`}>
+                    <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-lime-400 text-zinc-950"><Icon className="h-5 w-5" aria-hidden="true" /></span>
+                    <p className={`mt-4 text-sm font-semibold ${T.muted}`}>{label}</p>
+                    {href ? <a href={href} className={`mt-1 block break-words text-base font-bold hover:text-lime-700 dark:hover:text-lime-400 ${T.heading}`}>{value}</a> : <b className={`mt-1 block text-base ${T.heading}`}>{value}</b>}
+                  </div>
+                ))}
+              </div>
+            ) : <EmptyMessage title={t('Contact channels not configured')} message={t('No official contact details have been published yet.')} />}
+          </>
+        ) : null}
+
+        <div className="mt-12">
+          <form onSubmit={submitContact} className="space-y-4" role="form" aria-label={t('Contact form')}>
+            <div>
+              <label htmlFor="contact-name" className={`mb-1.5 block text-sm font-semibold ${T.body}`}>{t('Full name')}</label>
+              <input id="contact-name" name="name" type="text" autoComplete="name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={t('Your full name')} className={T.input} />
             </div>
-          ) : <EmptyMessage title={t('Contact channels not configured')} message={t('No official contact details have been published yet.')} />
-        ) : <EmptyMessage title={t('Contact page not published')} message={t('This page is unavailable until an administrator publishes it.')} />}
+            <div>
+              <label htmlFor="contact-email" className={`mb-1.5 block text-sm font-semibold ${T.body}`}>{t('Email address')}</label>
+              <input id="contact-email" name="email" type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="name@example.org" className={T.input} />
+            </div>
+            <div>
+              <label htmlFor="contact-subject" className={`mb-1.5 block text-sm font-semibold ${T.body}`}>{t('Subject')}</label>
+              <input id="contact-subject" name="subject" type="text" autoComplete="off" required value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder={t('What is this about?')} className={T.input} />
+            </div>
+            <div>
+              <label htmlFor="contact-message" className={`mb-1.5 block text-sm font-semibold ${T.body}`}>{t('Message')}</label>
+              <textarea id="contact-message" name="message" autoComplete="off" required value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} rows={6} placeholder={t('Tell us how we can help.')} className={`${T.input} resize-y min-h-[160px]`} />
+            </div>
+            {formError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">{formError}</p>}
+            {formNotice && <p role="status" className="rounded-lg border border-lime-200 bg-lime-50 px-3 py-2 text-sm text-lime-800 dark:border-lime-900/60 dark:bg-lime-950/40 dark:text-lime-300">{formNotice}</p>}
+            <button type="submit" disabled={busy} className={`${T.btnPrimary} w-auto`}>
+              {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              {busy ? t('Sending…') : t('Send message')}
+            </button>
+          </form>
+        </div>
       </PageSection>
     </>
   );

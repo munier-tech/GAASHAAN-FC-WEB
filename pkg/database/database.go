@@ -45,7 +45,7 @@ func Migrate(db *gorm.DB) error {
 		&models.User{}, &models.Player{}, &models.Team{}, &models.Competition{}, &models.Venue{},
 		&models.Fixture{}, &models.NewsArticle{}, &models.NewsCategory{}, &models.NewsSource{},
 		&models.Transfer{}, &models.ClubHistorySection{}, &models.Sponsor{}, &models.Media{}, &models.RefreshToken{}, &models.Lineup{}, &models.Honor{},
-		&models.ClubSettings{}, &models.CustomFieldDefinition{}, &models.WebsiteSection{}, &models.AuditLog{},
+		&models.ClubSettings{}, &models.CustomFieldDefinition{}, &models.WebsiteSection{}, &models.AuditLog{}, &models.ContactMessage{},
 	); err != nil {
 		return err
 	}
