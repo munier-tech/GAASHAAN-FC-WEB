@@ -95,10 +95,14 @@ export function resolveMediaURL(url) {
   if (url.startsWith('http://localhost:5174/uploads/')) {
     url = url.replace('http://localhost:5174/uploads/', '/uploads/');
   }
-  if (!url.startsWith('/uploads/')) return url;
+  // Absolute HTTP(S) URLs (Vercel Blob, etc.) pass through unchanged
+  if (/^https?:\/\//i.test(url)) return url;
+  // Resolve relative paths (e.g. /uploads/xxx.jpg) against the API base path
+  // so they route through /api/v1/uploads/ on Vercel (and /uploads/ locally via Vite proxy).
   try {
     const apiURL = new URL(api.defaults.baseURL, window.location.origin);
-    return new URL(url, apiURL.origin).toString();
+    const apiBase = apiURL.origin + apiURL.pathname.replace(/\/+$/, '');
+    return apiBase + url;
   } catch {
     return url;
   }

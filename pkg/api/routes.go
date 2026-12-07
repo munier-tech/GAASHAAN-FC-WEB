@@ -227,6 +227,7 @@ func Register(r *gin.Engine, db *gorm.DB, secret, uploadDir, openAIAPIKey, openA
 	})
 	if uploadDir != "" {
 		r.Static("/uploads", filepath.Clean(uploadDir))
+		r.Static("/api/v1/uploads", filepath.Clean(uploadDir))
 	}
 }
 
