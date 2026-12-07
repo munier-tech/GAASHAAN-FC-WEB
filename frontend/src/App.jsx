@@ -485,6 +485,11 @@ function ResultCard({ item }) {
   const end = item.endsAt ? fmtTimeTZ(item.endsAt, tz) : '';
   return (
     <div className={`${T.card} ${T.cardHover} border-l-4 p-4 sm:p-5 ${outcome?.label === 'Win' ? 'border-l-lime-500' : outcome?.label === 'Loss' ? 'border-l-red-500' : 'border-l-zinc-400'}`}>
+      {item.posterUrl && (
+        <div className="relative aspect-[16/9] mb-4 bg-zinc-200 dark:bg-zinc-800 rounded-lg overflow-hidden">
+          <img src={resolveMediaURL(item.posterUrl)} alt={item.competition || t('Match poster')} loading="lazy" onError={handleMediaError} className="h-full w-full object-cover" />
+        </div>
+      )}
       <div className={`mb-4 flex flex-wrap items-center justify-between gap-2 text-sm ${T.muted}`}>
         <span className="font-semibold">{item.competition || t('Match')}{date ? ` · ${date}` : ''}{time ? ` · ${time}` : ''}{end ? `–${end}` : ''}</span>
         <span className="flex items-center gap-2">
@@ -1433,6 +1438,12 @@ function MatchCenter({ fixture, loading }) {
           </span>
         </div>
 
+        {fixture.posterUrl && (
+          <div className="relative aspect-[16/9] bg-zinc-800 overflow-hidden border-b border-zinc-800 px-5 py-0 sm:px-8">
+            <img src={resolveMediaURL(fixture.posterUrl)} alt={fixture.competition || t('Match poster')} loading="lazy" onError={handleMediaError} className="h-full w-full object-cover" />
+          </div>
+        )}
+
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-10 sm:gap-8 sm:px-8 sm:py-12">
           <Team name={fixture.homeTeam} crest={fixture.homeCrestUrl} size="lg" onDark />
           <div className="flex flex-col items-center gap-1">
@@ -1728,6 +1739,11 @@ function FixtureRow({ item }) {
   const endLabel = item.endsAt ? fmtTimeTZ(item.endsAt, tz) : '';
   return (
     <article className={`${T.card} overflow-hidden`}>
+      {item.posterUrl && (
+        <div className="relative aspect-[16/9] bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+          <img src={resolveMediaURL(item.posterUrl)} alt={item.competition || t('Match poster')} loading="lazy" onError={handleMediaError} className="h-full w-full object-cover" />
+        </div>
+      )}
       <div className="grid gap-4 p-4 sm:grid-cols-[88px_1fr_auto] sm:items-center sm:p-5">
         <div className="flex items-center gap-3 sm:flex-col sm:gap-0 sm:rounded-lg sm:bg-lime-400 sm:py-3 sm:text-zinc-950">
           {valid ? (
