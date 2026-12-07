@@ -541,6 +541,17 @@ const Somali = {
   'Main': 'P bilaab',
   'Mobile': 'Moobiil',
   'Loading honors': 'Waa la rarayaa abaalmarinnada',
+  'Opponent badge not provided': 'Astaanta kigga lama bixin',
+  'Club crest placeholder': 'Astaanta kooxda (tusaale)',
+  'Choose team lineup': 'Dooro liiska kooxda',
+  'Club links': 'Isku-xirka kooxda',
+  'Match links': "Isku-xirka isku-dhafka",
+  'Admin modules': 'Qaybaha maamulka',
+  'Make position {n} captain': 'Ka dhig kaptan jagada {n}',
+  'Set captain': 'Dhig kaptan',
+  'Selected upload preview': 'Muujinta soo rarista la doortay',
+  'Delete record': 'Tirtir diwaanka',
+  'This fixture has no configured end time — add one so the lifecycle can complete it automatically.': 'Isku-dhufashadan wax ma leh waqti dhammaad la habbeyay — ku dar si noloshu si otomaatig ah u dhammaystiro.',
 }
 
 // English is the source language: every key maps to itself.

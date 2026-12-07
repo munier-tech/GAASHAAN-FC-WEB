@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -20,6 +21,8 @@ import (
 
 	"gaashaan/backend/pkg/models"
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgconn"
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
 )
 
@@ -915,8 +918,50 @@ func savePlayer(db *gorm.DB) gin.HandlerFunc {
 		if v.Slug == "" {
 			v.Slug = slug(v.Name)
 		}
+		if v.Slug == "" {
+			c.JSON(400, gin.H{"error": "unable to generate a URL slug from this player name"})
+			return
+		}
+		// Ensure the slug is unique so player creation never fails on a duplicate
+		// slug (including soft-deleted rows that still occupy the slug). On
+		// creation, auto-append -2, -3, ... until the slug is free. On update,
+		// reject a slug that collides with another player.
+		if existingID == 0 {
+			candidate := v.Slug
+			for i := 2; ; i++ {
+				var count int64
+				if err := db.Model(&models.Player{}).Where("slug = ?", candidate).Count(&count).Error; err != nil {
+					c.JSON(500, gin.H{"error": "could not validate player slug"})
+					return
+				}
+				if count == 0 {
+					v.Slug = candidate
+					break
+				}
+				candidate = v.Slug + "-" + strconv.Itoa(i)
+				if i > 50 {
+					c.JSON(409, gin.H{"error": "could not generate a unique slug for this player name"})
+					return
+				}
+			}
+		} else {
+			var count int64
+			if err := db.Model(&models.Player{}).Where("slug = ? AND id <> ?", v.Slug, existingID).Count(&count).Error; err != nil {
+				c.JSON(500, gin.H{"error": "could not validate player slug"})
+				return
+			}
+			if count > 0 {
+				c.JSON(409, gin.H{"error": "a player with this slug already exists"})
+				return
+			}
+		}
 		if existingID != 0 {
 			v.ID = existingID
+		}
+		// Ensure customFields is never NULL on insert (some schemas declare it
+		// NOT NULL). An empty JSON object is a safe default.
+		if len(v.CustomFields) == 0 {
+			v.CustomFields = datatypes.JSON("{}")
 		}
 		save(c, db, &v)
 	}
@@ -1063,6 +1108,64 @@ func save[T any](c *gin.Context, db *gorm.DB, v *T) {
 		err = db.Save(v).Error
 	}
 	if err != nil {
+		// Extract PostgreSQL error details for server-side diagnostics.
+		// GORM wraps driver errors; try the typed pgconn error first, then
+		// fall back to scanning the message for a SQLSTATE code.
+		var pgErr *pgconn.PgError
+		sqlState := ""
+		if errors.As(err, &pgErr) {
+			sqlState = pgErr.Code
+			log.Printf("save: database write failed (sqlstate=%s column=%s table=%s detail=%s): %s",
+				pgErr.Code, pgErr.ColumnName, pgErr.TableName, pgErr.Detail, pgErr.Message)
+		} else {
+			// Fallback: scan the error message for a PostgreSQL SQLSTATE (e.g. "23505").
+			log.Printf("save: database write failed (untyped error): %v", err)
+			if msg := err.Error(); msg != "" {
+				for i := 0; i+5 <= len(msg); i++ {
+					if msg[i] >= '0' && msg[i] <= '9' &&
+						msg[i+1] >= '0' && msg[i+1] <= '9' &&
+						msg[i+2] >= '0' && msg[i+2] <= '9' &&
+						msg[i+3] >= '0' && msg[i+3] <= '9' &&
+						msg[i+4] >= '0' && msg[i+4] <= '9' {
+						sqlState = msg[i : i+5]
+						break
+					}
+				}
+			}
+		}
+		switch sqlState {
+		case "23505": // unique_violation
+			c.JSON(409, gin.H{"error": "a record with this value already exists"})
+			return
+		case "23502": // not_null_violation
+			field := "a required field"
+			if errors.As(err, &pgErr) && pgErr.ColumnName != "" {
+				field = pgErr.ColumnName
+			}
+			c.JSON(409, gin.H{"error": fmt.Sprintf("cannot save: %s is required", field)})
+			return
+		case "23503": // foreign_key_violation
+			c.JSON(409, gin.H{"error": "value references a record that does not exist"})
+			return
+		case "23513": // check_violation
+			c.JSON(409, gin.H{"error": "value violates a constraint"})
+			return
+		case "22P02": // invalid_text_representation
+			c.JSON(400, gin.H{"error": "invalid value format"})
+			return
+		case "42P01": // undefined_table
+			log.Printf("save: database table does not exist (sqlstate=%s)", sqlState)
+			c.JSON(500, gin.H{"error": "database table is not available"})
+			return
+		case "42703": // undefined_column
+			log.Printf("save: database column does not exist (sqlstate=%s)", sqlState)
+			c.JSON(500, gin.H{"error": "database schema is out of date"})
+			return
+		case "08006", "08003", "53300": // connection failures
+			log.Printf("save: database connection failure (sqlstate=%s)", sqlState)
+			c.JSON(503, gin.H{"error": "database is temporarily unavailable"})
+			return
+		}
 		c.JSON(409, gin.H{"error": "could not save record"})
 		return
 	}

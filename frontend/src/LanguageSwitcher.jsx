@@ -8,7 +8,7 @@ import { useTranslation } from './i18n';
    Labels are always shown as "Soomaali" and "English" (not translated). */
 
 const base =
-  'inline-flex items-center gap-1 rounded-lg border p-0.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400';
+  'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border p-0.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400';
 
 const tones = {
   light: 'border-zinc-300 bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800',

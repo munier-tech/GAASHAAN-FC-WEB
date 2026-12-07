@@ -685,12 +685,12 @@ function DesktopNav() {
 
   const show = (label) => { clearTimeout(timer.current); setOpen(label); };
   const hideSoon = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(null), 180); };
-  const base = 'inline-flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-semibold transition';
+  const base = 'inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-2 text-sm font-semibold transition xl:px-2.5';
   const idle = 'text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:hover:text-white';
   const active = 'bg-lime-400/20 text-lime-800 dark:text-lime-300';
 
   return (
-    <nav ref={wrap} aria-label={t('Main')} className="hidden items-center gap-1 lg:flex">
+    <nav ref={wrap} aria-label={t('Main')} className="hidden items-center gap-0.5 xl:flex">
       {navigation.map((item) => {
         if (!item.children) {
           return (
@@ -759,9 +759,9 @@ function MobileNav({ open }) {
     setExpanded(g ? g.label : null);
   }, [pathname]);
 
-  const row = 'flex w-full items-center justify-between rounded-lg px-3 py-3 text-base font-semibold transition';
+  const row = 'flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-base font-semibold transition';
   return (
-    <div className={`grid transition-[grid-template-rows] duration-300 motion-reduce:transition-none lg:hidden ${open ? 'visible grid-rows-[1fr]' : 'invisible grid-rows-[0fr]'}`}>
+    <div className={`grid transition-[grid-template-rows] duration-300 motion-reduce:transition-none xl:hidden ${open ? 'visible grid-rows-[1fr]' : 'invisible grid-rows-[0fr]'}`}>
       <div className="overflow-hidden">
         <nav aria-label={t('Mobile')} className={`border-t bg-white dark:bg-zinc-950 ${T.border}`}>
           <ul className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-4 sm:px-6">
@@ -770,14 +770,14 @@ function MobileNav({ open }) {
                 {item.children ? (
                   <>
                     <button type="button" aria-expanded={expanded === item.label} onClick={() => setExpanded(expanded === item.label ? null : item.label)} className={`${row} ${T.body} hover:bg-zinc-100 dark:hover:bg-zinc-800 ${FOCUS}`}>
-                      {t(item.label)}
-                      <ChevronDown className={`h-5 w-5 transition-transform duration-200 motion-reduce:transition-none ${expanded === item.label ? 'rotate-180' : ''}`} aria-hidden="true" />
+                      <span className="min-w-0 break-words text-left leading-snug">{t(item.label)}</span>
+                      <ChevronDown className={`h-5 w-5 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${expanded === item.label ? 'rotate-180' : ''}`} aria-hidden="true" />
                     </button>
                     <div className={`grid transition-[grid-template-rows] duration-200 motion-reduce:transition-none ${expanded === item.label ? 'visible grid-rows-[1fr]' : 'invisible grid-rows-[0fr]'}`}>
                       <ul className="overflow-hidden">
                         {item.children.map((c) => (
                           <li key={c.to}>
-                            <NavLink to={c.to} className={({ isActive }) => `ml-3 block rounded-lg border-l-2 px-4 py-2.5 text-base transition ${isActive ? 'border-lime-500 bg-lime-400/20 font-semibold text-lime-800 dark:text-lime-300' : `border-zinc-200 dark:border-zinc-800 ${T.body} hover:bg-zinc-100 dark:hover:bg-zinc-800`}`}>
+                            <NavLink to={c.to} className={({ isActive }) => `ml-3 block break-words rounded-lg border-l-2 px-4 py-2.5 text-base leading-snug transition ${isActive ? 'border-lime-500 bg-lime-400/20 font-semibold text-lime-800 dark:text-lime-300' : `border-zinc-200 dark:border-zinc-800 ${T.body} hover:bg-zinc-100 dark:hover:bg-zinc-800`}`}>
                               {t(c.label)}
                             </NavLink>
                           </li>
@@ -786,7 +786,7 @@ function MobileNav({ open }) {
                     </div>
                   </>
                 ) : (
-                  <NavLink to={item.to} end={item.to === '/'} className={({ isActive }) => `${row} ${isActive ? 'bg-lime-400/20 text-lime-800 dark:text-lime-300' : `${T.body} hover:bg-zinc-100 dark:hover:bg-zinc-800`}`}>
+                  <NavLink to={item.to} end={item.to === '/'} className={({ isActive }) => `${row} break-words leading-snug ${isActive ? 'bg-lime-400/20 text-lime-800 dark:text-lime-300' : `${T.body} hover:bg-zinc-100 dark:hover:bg-zinc-800`}`}>
                     {t(item.label)}
                   </NavLink>
                 )}
@@ -813,24 +813,24 @@ function Header({ theme, toggle }) {
 
   return (
     <header className={`sticky top-0 z-40 w-full border-b bg-white dark:bg-zinc-950 ${T.border}`}>
-      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <Link to="/" className={`flex items-center gap-3 rounded-lg ${FOCUS}`} aria-label={`${clubName} — ${t('Home')}`}>
+      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+        <Link to="/" className={`flex min-w-0 items-center gap-3 rounded-lg ${FOCUS}`} aria-label={`${clubName} — ${t('Home')}`}>
           <Crest size="sm" />
-          <span className="flex flex-col leading-none">
-            <b className={`text-xl font-bold uppercase tracking-wide ${T.heading}`} style={DISPLAY}>{clubName || 'Gaashaan'}</b>
-            <span className={`text-xs font-medium ${T.muted}`}>{t('Football Club')}</span>
+          <span className="flex min-w-0 flex-col leading-none">
+            <b className={`truncate text-xl font-bold uppercase tracking-wide ${T.heading}`} style={DISPLAY}>{clubName || 'Gaashaan'}</b>
+            <span className={`truncate text-xs font-medium ${T.muted}`}>{t('Football Club')}</span>
           </span>
         </Link>
 
         <DesktopNav />
 
-        <div className="flex items-center gap-2">
-          <LanguageSwitcher className="hidden md:inline-flex" />
+        <div className="flex shrink-0 items-center gap-2">
+          <LanguageSwitcher className="hidden sm:inline-flex" />
           <ThemeToggle theme={theme} toggle={toggle} className="hidden sm:flex" />
           <Link to="/admin/dashboard" className={`${T.btnOutline} hidden !py-2 sm:inline-flex`}>{t('Admin')}</Link>
           <button
             type="button"
-            className={`flex h-10 w-10 items-center justify-center rounded-lg border transition hover:bg-zinc-100 dark:hover:bg-zinc-800 lg:hidden ${T.borderStrong} ${T.body} ${FOCUS}`}
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition hover:bg-zinc-100 dark:hover:bg-zinc-800 xl:hidden ${T.borderStrong} ${T.body} ${FOCUS}`}
             onClick={() => setMenuOpen(!menuOpen)}
             aria-label={menuOpen ? t('Close menu') : t('Open menu')}
             aria-expanded={menuOpen}
@@ -2076,7 +2076,7 @@ function AdminDashboard({ theme, toggle }) {
   return (
     <div className={`min-h-screen ${T.alt} ${T.page.split(' ')[1]}`}>
       <header className={`sticky top-0 z-30 border-b bg-white dark:bg-zinc-950 ${T.border}`}>
-        <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 w-full max-w-[1152px] sm:max-w-[1280px] lg:max-w-[1440px] xl:max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <Link to="/" className={`flex items-center gap-3 rounded-lg ${FOCUS}`}>
             <Crest size="sm" />
             <span className="flex flex-col leading-none">
