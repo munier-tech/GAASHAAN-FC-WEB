@@ -1072,7 +1072,7 @@ function HonorsPage() {
             <HonorsEmpty title={t('No honors published yet')} message={t('Club achievements and award winners will appear here once they are published.')} />
           ) : (
             <>
-              <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                 {stats.map(({ Icon, label, value }) => (
                   <div key={label} className={`flex items-center gap-4 rounded-xl border bg-white p-5 dark:bg-zinc-900 ${T.border}`}>
                     <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-lime-400 text-zinc-950"><Icon className="h-6 w-6" aria-hidden="true" /></span>
@@ -2063,6 +2063,7 @@ function AdminDashboard({ theme, toggle }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [activeModule, setActiveModule] = useState('Players');
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const playersQ = useFetch('/players');
   const fixturesQ = useFetch('/fixtures?status=upcoming');
   const newsQ = useFetch('/news');
@@ -2082,6 +2083,15 @@ function AdminDashboard({ theme, toggle }) {
     setAuthToken(''); setToken('');
     navigate('/admin/login');
   };
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape' && drawerOpen) setDrawerOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
+
+  const closeDrawer = () => setDrawerOpen(false);
+  const openModule = (name) => { setActiveModule(name); setDrawerOpen(false); };
   const count = (q) => (q.loading ? '…' : asList(q.data).length);
   const stats = [
     { Icon: Users, label: t('Published players'), value: count(playersQ) },
@@ -2101,28 +2111,44 @@ function AdminDashboard({ theme, toggle }) {
             </span>
           </Link>
           <div className="flex items-center gap-2">
-            <LanguageSwitcher variant="admin" className="hidden sm:inline-flex" />
-            <ThemeToggle theme={theme} toggle={toggle} />
-            <Link to="/" className={`${T.btnOutline} hidden !py-2 lg:inline-flex`}>{t('View public site')} <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></Link>
-            <button type="button" onClick={signOut} className={`inline-flex items-center gap-1.5 rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40 ${FOCUS}`}>
-              <LogOut className="h-4 w-4" aria-hidden="true" />{t('Sign out')}
-            </button>
-          </div>
+          <button type="button" onClick={() => setDrawerOpen(true)} className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition hover:bg-zinc-100 dark:hover:bg-zinc-800 md:hidden ${T.borderStrong} ${T.body} ${FOCUS}`} aria-label={drawerOpen ? t('Close menu') : t('Open menu')} aria-expanded={drawerOpen}>
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <LanguageSwitcher variant="admin" className="inline-flex" />
+          <ThemeToggle theme={theme} toggle={toggle} />
+          <Link to="/" className={`${T.btnOutline} !py-2 sm:hidden`}>{t('View public site')} <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></Link>
+          <Link to="/" className={`${T.btnOutline} hidden !py-2 sm:inline-flex`}>{t('View public site')} <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></Link>
+          <button type="button" onClick={signOut} className={`inline-flex items-center gap-1.5 rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40 md:hidden ${FOCUS}`}>
+            <LogOut className="h-4 w-4" aria-hidden="true" />{t('Sign out')}
+          </button>
+          <button type="button" onClick={signOut} className={`inline-flex items-center gap-1.5 rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40 hidden md:inline-flex ${FOCUS}`}>
+            <LogOut className="h-4 w-4" aria-hidden="true" />{t('Sign out')}
+          </button>
+        </div>
         </div>
       </header>
 
       <div className="mx-auto grid w-full max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[240px_1fr] lg:px-8">
-        <nav aria-label={t('Admin modules')} className={`${T.card} h-fit p-2 lg:sticky lg:top-20`}>
+        {drawerOpen && (
+          <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden" onClick={closeDrawer} aria-hidden="true" />
+        )}
+        <nav aria-label={t('Admin modules')} className={`${T.card} h-fit p-2 lg:sticky lg:top-20 ${drawerOpen ? 'fixed inset-y-0 left-0 z-50 w-full max-w-xs lg:static lg:max-w-none lg:relative lg:z-auto lg:shadow-none' : 'hidden lg:block'}`}>
+          <div className="flex items-center justify-between gap-1 mb-3 lg:hidden">
+            <h3 className={`text-base font-bold uppercase ${T.heading}`} style={DISPLAY}>{t('Admin modules')}</h3>
+            <button type="button" onClick={closeDrawer} className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white ${FOCUS}" aria-label={t('Close menu')}>
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
           <ul className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
             {adminModules.map(({ name, Icon }) => (
               <li key={name} className="shrink-0">
                 <button
                   type="button"
                   aria-current={activeModule === name ? 'page' : undefined}
-                  onClick={() => setActiveModule(name)}
-                  className={`flex w-full items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition ${FOCUS} ${activeModule === name ? 'bg-lime-400 text-zinc-950' : `${T.body} hover:bg-zinc-100 dark:hover:bg-zinc-800`}`}
+                  onClick={() => openModule(name)}
+                  className={`flex w-full items-center gap-2.5 whitespace-normal rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition ${FOCUS} ${activeModule === name ? 'bg-lime-400 text-zinc-950' : `${T.body} hover:bg-zinc-100 dark:hover:bg-zinc-800`}`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />{t(name)}
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{t(name)}</span>
                 </button>
               </li>
             ))}

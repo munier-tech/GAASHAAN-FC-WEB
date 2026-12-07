@@ -158,13 +158,13 @@ const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
 const panelCls = 'rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900';
 const inputCls =
   'w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 outline-none transition hover:border-zinc-400 focus:border-lime-500 focus:ring-2 focus:ring-lime-400/30 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder-zinc-500 dark:hover:border-zinc-600 dark:focus:border-lime-400';
-const labelCls = 'mb-1.5 block text-sm font-semibold text-zinc-700 dark:text-zinc-300';
-const thCls = 'whitespace-nowrap px-4 py-3 text-left text-sm font-semibold capitalize text-zinc-600 dark:text-zinc-400';
-const tdCls = 'whitespace-nowrap px-4 py-3 text-sm text-zinc-800 dark:text-zinc-200';
-const btnPrimary = `inline-flex items-center justify-center gap-2 rounded-lg bg-lime-400 px-4 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-lime-300 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
-const btnSecondary = `inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-semibold text-zinc-800 transition hover:border-lime-500 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800 ${FOCUS}`;
-const btnAccent = `inline-flex items-center justify-center gap-1.5 rounded-lg border border-lime-500/60 bg-lime-400/15 px-3 py-1.5 text-sm font-semibold text-lime-800 transition hover:bg-lime-400/30 dark:text-lime-300 ${FOCUS}`;
-const btnDanger = `inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-300 px-3 py-1.5 text-sm font-semibold text-red-700 transition hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40 ${FOCUS}`;
+const labelCls = 'mb-1.5 block text-sm font-semibold text-zinc-700 dark:text-zinc-300 min-w-0 break-words';
+const thCls = 'px-4 py-3 text-left text-sm font-semibold capitalize text-zinc-600 dark:text-zinc-400 min-w-0';
+const tdCls = 'min-w-0 break-words overflow-wrap:anywhere px-4 py-3 text-sm text-zinc-800 dark:text-zinc-200';
+const btnPrimary = `inline-flex items-center justify-center gap-2 rounded-lg bg-lime-400 px-4 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-lime-300 disabled:cursor-not-allowed disabled:opacity-50 min-w-0 flex-wrap ${FOCUS}`;
+const btnSecondary = `inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-semibold text-zinc-800 transition hover:border-lime-500 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800 min-w-0 flex-wrap ${FOCUS}`;
+const btnAccent = `inline-flex items-center justify-center gap-1.5 rounded-lg border border-lime-500/60 bg-lime-400/15 px-3 py-1.5 text-sm font-semibold text-lime-800 transition hover:bg-lime-400/30 dark:text-lime-300 min-w-0 flex-wrap ${FOCUS}`;
+const btnDanger = `inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-300 px-3 py-1.5 text-sm font-semibold text-red-700 transition hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40 min-w-0 flex-wrap ${FOCUS}`;
 
 const PILL = {
   good: 'bg-lime-100 text-lime-800 dark:bg-lime-400/15 dark:text-lime-300',
@@ -597,7 +597,7 @@ export default function AdminManager({ entity, recordType = '' }) {
                       }
                       return <td key={column} className={tdCls}>{displayValue(val)}</td>;
                     })}
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
+                    <td className="min-w-0 px-4 py-3 text-right">
                       <div className="flex justify-end gap-2">
                         {(entity === 'fixtures' || entity === 'results') && !row.endsAt && (
                           <span
@@ -659,18 +659,18 @@ export default function AdminManager({ entity, recordType = '' }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="record-form-title"
-            className="my-auto w-full max-w-2xl rounded-xl border border-zinc-200 bg-white shadow-lg dark:border-zinc-800 dark:bg-zinc-900"
+            className="my-auto w-full max-w-md sm:max-w-2xl rounded-xl border border-zinc-200 bg-white shadow-lg dark:border-zinc-800 dark:bg-zinc-900"
           >
             <div className="flex items-center justify-between gap-3 border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-lime-400 text-zinc-950">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-lime-400 text-zinc-950">
                   {editingId ? <Pencil className="h-4 w-4" aria-hidden="true" /> : <Plus className="h-4 w-4" strokeWidth={3} aria-hidden="true" />}
                 </span>
-                <div>
-                  <h3 id="record-form-title" className="text-2xl font-bold uppercase leading-none text-zinc-900 dark:text-white" style={DISPLAY}>
+                <div className="min-w-0">
+                  <h3 id="record-form-title" className="text-2xl font-bold uppercase leading-none text-zinc-900 dark:text-white truncate" style={DISPLAY}>
                     {editingId ? t('Edit record') : t('New record')}
                   </h3>
-                  <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">{t(collection.title)}</p>
+                  <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400 truncate">{t(collection.title)}</p>
                 </div>
               </div>
               <button type="button" aria-label={t('Close form')} onClick={() => setFormOpen(false)} className={`rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white ${FOCUS}`}>
@@ -703,8 +703,8 @@ export default function AdminManager({ entity, recordType = '' }) {
                         {record[name] && <img className="manager-media-preview" src={resolveMediaURL(record[name])} alt={t('Selected upload preview')} onError={handleMediaError} />}
                         <div className="manager-media-controls">
                           <input id={id} value={record[name] || ''} readOnly placeholder={t('No uploaded image selected')} className={inputCls} aria-label={`${t(label)} ${t('upload path')}`} />
-                          <button type="button" onClick={() => setMediaField(name)} className="manager-media-choose"><ImagePlus className="h-4 w-4" /> {t('Choose upload')}</button>
-                          {name === 'posterUrl' && record[name] && <button type="button" onClick={() => setRecord((current) => ({ ...current, [name]: '' }))} className="manager-media-choose">{t('Remove poster')}</button>}
+                          <button type="button" onClick={() => setMediaField(name)} className="manager-media-choose min-w-0 whitespace-normal"><ImagePlus className="h-4 w-4" /> {t('Choose upload')}</button>
+                          {name === 'posterUrl' && record[name] && <button type="button" onClick={() => setRecord((current) => ({ ...current, [name]: '' }))} className="manager-media-choose min-w-0 whitespace-normal">{t('Remove poster')}</button>}
                         </div>
                         <small>{t('Choose an image from the media library, or upload one there.')}</small>
                       </div>
